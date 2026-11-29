@@ -257,15 +257,15 @@ count: 242
 
 | 구분 | 번호 | 제목 | 근거조 | 원본 | PDF |
 |---|---|---|---|---|---|
-| 별지 | 1 | 안전관리책임자 교육기관(지정신청서, 변경신청서) |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=134196823) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=134196827) |
-| 별지 | 2 | 안전관리책임자 교육기관 지정 심사 평가표 |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=134196829) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=134196873) |
-| 별지 | 3 | 안전관리책임자 교육기관 지정 심사 결과보고서 |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=134196875) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=134196879) |
-| 별지 | 4 | 안전관리책임자 교육기관 지정서 |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=134196881) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=134196887) |
-| 별지 | 5 | 안전관리책임자(선임교육, 보수교육) 신청서 |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=134196889) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=134196893) |
-| 별지 | 6 | 수료증 |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=134196895) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=134196899) |
-| 별지 | 7 | 안전관리책임자 교육 이수현황 |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=134196901) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=134196905) |
-| 별지 | 8 | 교육기관 운영실태 점검표 |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=134196907) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=134196917) |
-| 별지 | 9 | 안전관리책임자 교육기관 지정심사 세부 평가표 |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=134196919) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=134196923) |
+| 별지 | 1 | 안전관리책임자 교육기관(지정신청서, 변경신청서) |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=171913531) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=171913535) |
+| 별지 | 2 | 안전관리책임자 교육기관 지정 심사 평가표 |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=171913537) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=171913541) |
+| 별지 | 3 | 안전관리책임자 교육기관 지정 심사 결과보고서 |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=171913543) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=171913547) |
+| 별지 | 4 | 안전관리책임자 교육기관 지정서 |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=171913549) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=171913555) |
+| 별지 | 5 | 안전관리책임자(선임교육, 보수교육) 신청서 |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=171913557) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=171913561) |
+| 별지 | 6 | 수료증 |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=171913563) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=171913567) |
+| 별지 | 7 | 안전관리책임자 교육 이수현황 |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=171913569) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=171913573) |
+| 별지 | 8 | 교육기관 운영실태 점검표 |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=171913575) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=171913585) |
+| 별지 | 9 | 안전관리책임자 교육기관 지정심사 세부 평가표 |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=171913587) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=171913591) |
 
 ## 진단용방사선발생장치의안전관리에관한규칙_보건복지부령
 
