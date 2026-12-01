@@ -25,6 +25,19 @@
    "link": "https://www.law.go.kr/admRulLsInfoP.do?admRulSeq=2100000288360",
    "first_seen": "2026-11-28",
    "status": "new"
+  },
+  {
+   "id": "74684",
+   "name": "방사선발생장치의 운용 및 관리 요령",
+   "agency": "농림축산검역본부",
+   "type": "훈령",
+   "action": "일부개정",
+   "issued": "2026-11-30",
+   "serial": "2100000288888",
+   "why": "제목 낱말",
+   "link": "https://www.law.go.kr/admRulLsInfoP.do?admRulSeq=2100000288888",
+   "first_seen": "2026-12-02",
+   "status": "new"
   }
  ]
 }
