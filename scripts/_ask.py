@@ -182,6 +182,8 @@ def ask_guide(question, vec, today=None, hits=None):
     cur = [(c, t) for c, t in cur if t]
     if cur:
         prompt += f"\n{SYS_PUB_DIFF if pub else SYS_GUIDE_DIFF}"
+    if pub:
+        prompt += f'\n\n기준일: {today or _kst_today()}'      # 기한이 있는 경과 조치를 오늘과 견주게 한다
     prompt += f'\n\n[지침 자료]\n{body}'
     if cur:
         prompt += '\n\n[현행 조문]\n' + '\n\n---\n\n'.join(f'[현행] {c}\n{t}' for c, t in cur)

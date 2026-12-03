@@ -97,7 +97,9 @@ def pub_rows(today):
     rows = []
     for meta_path in sorted(glob.glob(f'{PUBS}/*/meta.json')):
         meta = json.load(open(meta_path, encoding='utf-8'))
-        status, known = law_status(today, meta['published'])
+        # law_as_of: 자료가 반영한 법령 기준일. 개정을 설명하는 안내문은 배포일이 시행일보다 앞선다 —
+        # 배포일로 견주면 자료가 설명하는 바로 그 개정이 '배포 뒤 개정'으로 잘못 잡힌다.
+        status, known = law_status(today, meta.get('law_as_of') or meta['published'])
         secs, cur = [], None
         for pg in sorted(glob.glob(f'{os.path.dirname(meta_path)}/pages/p*.md')):
             n = int(re.search(r'p(\d+)\.md$', pg).group(1))
