@@ -24,6 +24,16 @@
       "file": "3023082418151000",
       "updated": "2025-12-31 14:22:53.0",
       "ingested": "2026-12-03"
+    },
+    {
+      "guide_id": "kinspub-exposure-incident-2025",
+      "kind": "notice",
+      "title": "방사선 피폭 사건 발생 시 조치 및 보고",
+      "ntt_id": "5073603",
+      "files": [
+        "20250305011055360"
+      ],
+      "ingested": "2026-12-03"
     }
   ],
   "watch_categories": [

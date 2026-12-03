@@ -7,6 +7,7 @@ data/guide-sources.json(넣은 자료의 게시물 번호·파일 번호) ↔ RA
   ② 사라짐   — 넣은 자료가 목록에서 없어졌다 → 폐기된 자료인지 확인
   ③ 새 판 후보 — 넣은 자료와 제목이 거의 같은 새 글(개정3 등)
   ④ 새 자료   — 지켜보는 분류(의료/공급 등)에 새 글 → 넣을지 판단
+  ⑤ 공지 첨부 — 공지사항 첨부로 넣은 자료(kind=notice)의 첨부파일이 바뀌거나 사라짐
 같은 일을 두 번 알리지 않도록 알린 것을 data/guide-sources-state.json 에 적는다(워크플로가 커밋).
 보내기만 한다. 다시 넣는 일(전사·대조)은 사람이 정한다. 회원에게는 가지 않는다.
 env: TELEGRAM_BOT_TOKEN · TELEGRAM_CHAT_ID. 없으면 본문만 출력. --dry-run 은 보내지도 적지도 않는다.
@@ -16,14 +17,44 @@ import json, os, re, sys, urllib.parse, urllib.request
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SOURCES, STATE = f'{ROOT}/data/guide-sources.json', f'{ROOT}/data/guide-sources-state.json'
 LIST_URL = 'https://rasis.kins.re.kr/adm/pim/selectPblcList.do'
+NOTICE_FILES_URL = 'https://rasis.kins.re.kr/rsp/nob/pii/selectBlbordComtnfiledetailList.do'
+NOTICE_BBS = 'BBSMSTR_000000000010'
+HEADERS = {'content-type': 'application/x-www-form-urlencoded', 'x-requested-with': 'XMLHttpRequest',
+           'referer': 'https://rasis.kins.re.kr/', 'user-agent': 'RadSafety-watch/1.0 (+https://radsafety.kr/kins)'}
+
+
+def fetch_notice_files(ntt_id):
+    """공지사항 글의 첨부파일 목록 → 저장 파일 이름들(정렬). 글이 없거나 첨부가 없으면 빈 목록."""
+    body = urllib.parse.urlencode({'bbsId': NOTICE_BBS, 'nttId': ntt_id}).encode()
+    d = json.load(urllib.request.urlopen(urllib.request.Request(NOTICE_FILES_URL, body, headers=HEADERS), timeout=30))
+    if 'resultList' not in d:
+        raise RuntimeError('KINS 공지 첨부 목록 응답 이상')
+    return sorted(str(x.get('streFileNm') or '') for x in d['resultList'])
+
+
+def compare_notices(src, files_of, state):
+    """공지사항 첨부로 넣은 자료(kind=notice) 대조. files_of: ntt_id → 저장 파일 이름 목록. 순수 함수."""
+    alerted, out = set(state.get('alerted', [])), []
+    for it in src['items']:
+        if it.get('kind') != 'notice':
+            continue
+        now = files_of(it['ntt_id'])
+        if not now:
+            key, line = f"ngone:{it['ntt_id']}", f"❓ 「{it['title']}」 — KINS 공지의 첨부파일이 사라졌습니다. 폐기된 자료인지 확인이 필요합니다."
+        elif now != sorted(it['files']):
+            key, line = f"nchanged:{it['ntt_id']}:{','.join(now)}", f"🔄 「{it['title']}」 — KINS 공지의 첨부파일이 바뀌었습니다. 챗봇 자료를 다시 넣어야 합니다."
+        else:
+            continue
+        if key not in alerted:
+            alerted.add(key)
+            out.append(line)
+    return out, sorted(alerted)
 
 
 def fetch_list():
     body = urllib.parse.urlencode({'pageIndex': '1', 'pageSize': '500', 'prmDclrDivCd': 'RSP', 'searchTy': 'PBLC_TITL',
                                    'searchKeyword': '', 'pblcClNo': '', 'pblcClSn': ''}).encode()
-    req = urllib.request.Request(LIST_URL, body, headers={
-        'content-type': 'application/x-www-form-urlencoded', 'x-requested-with': 'XMLHttpRequest',
-        'referer': 'https://rasis.kins.re.kr/', 'user-agent': 'RadSafety-watch/1.0 (+https://radsafety.kr/kins)'})
+    req = urllib.request.Request(LIST_URL, body, headers=HEADERS)
     d = json.load(urllib.request.urlopen(req, timeout=30))
     rows = d.get('pblcList') or []
     n = (d.get('pageInfo') or {}).get('rowCount')
@@ -47,7 +78,8 @@ def compare(src, rows, state):
     by_id = {f"{r['pblcClNo']}-{r['pblcClSn']}": r for r in rows}
     alerted, seen = set(state.get('alerted', [])), set(state.get('seen', []))
     first = not state.get('seen')                      # 첫 실행 — 지금 있는 글은 기준선으로만 적는다
-    mine = {it['pub_id'] for it in src['items']}
+    pubs = [it for it in src['items'] if it.get('kind', 'pub') == 'pub']
+    mine = {it['pub_id'] for it in pubs}
     out = []
 
     def once(key, line):
@@ -55,7 +87,7 @@ def compare(src, rows, state):
             alerted.add(key)
             out.append(line)
 
-    for it in src['items']:
+    for it in pubs:
         r = by_id.get(it['pub_id'])
         if r is None:
             once(f"gone:{it['pub_id']}", f"❓ 「{it['title']}」 — KINS 목록에서 사라졌습니다. 폐기된 자료인지 확인이 필요합니다.")
@@ -63,7 +95,7 @@ def compare(src, rows, state):
         if file_of(r) != it['file'] or str(r.get('lastUpdtDttm') or '') != it['updated']:
             once(f"changed:{it['pub_id']}:{file_of(r)}:{r.get('lastUpdtDttm')}",
                  f"🔄 「{it['title']}」 — KINS 쪽 파일이 바뀌었습니다(수정 {str(r.get('lastUpdtDttm') or '')[:10]}). 챗봇 자료를 다시 넣어야 합니다.")
-    stems = {stem(it['title']): it for it in src['items']}
+    stems = {stem(it['title']): it for it in pubs}
     for pid, r in by_id.items():
         if pid in mine:
             continue
@@ -99,6 +131,12 @@ def main():
         print(f'::error::KINS 간행물 목록을 읽지 못했습니다 ({type(e).__name__}: {str(e)[:120]})')
         return 1
     lines, new_state = compare(src, rows, state)
+    try:
+        nlines, alerted = compare_notices(src, fetch_notice_files, new_state)
+        lines += nlines
+        new_state['alerted'] = alerted
+    except Exception as e:                      # 공지 쪽만 못 읽은 날 — 간행물 결과는 살린다
+        print(f'::warning::KINS 공지 첨부 목록을 읽지 못했습니다 ({type(e).__name__})')
     print(f'KINS 간행물 {len(rows)}건 · 챗봇에 넣은 자료 {len(src["items"])}건 · 알릴 것 {len(lines)}건')
     if test and not lines:
         lines = [f'🔧 간행물 대조 시험 — 이 글이 보이면 배선 정상입니다. (KINS {len(rows)}건, 넣은 자료 {len(src["items"])}건, 변동 없음)']
