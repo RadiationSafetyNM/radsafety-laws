@@ -1,0 +1,22 @@
+{
+  "_doc": "챗봇(lawbot_guide_chunks)에 넣은 KINS 이용자지원간행물의 출처. scripts/_guide_source_watch.py 가 매일 KINS 목록과 대조한다. 자료를 새로 넣거나 새 판으로 다시 넣을 때 이 파일의 file·updated 를 함께 고친다.",
+  "items": [
+    {
+      "guide_id": "kins2022",
+      "title": "2022년 방사선분야 정기검사 수검가이드",
+      "pub_id": "CAT0000002-2",
+      "file": "3023082418101600",
+      "updated": "2023-08-24 18:10:17.0",
+      "ingested": "2026-11-27"
+    },
+    {
+      "guide_id": "kinspub-motc-column-2025",
+      "title": "MoTc-99m 제너레이터 폐칼럼 관리지침(개정 2)",
+      "pub_id": "CAT0000008-13",
+      "file": "2025123114195200",
+      "updated": "2025-12-31 14:22:53.0",
+      "ingested": "2026-12-03"
+    }
+  ],
+  "watch_categories": ["의료/공급", "정기검사 수검가이드"]
+}

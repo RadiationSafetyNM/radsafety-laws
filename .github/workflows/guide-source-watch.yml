@@ -1,0 +1,42 @@
+name: Guide source watch (챗봇에 넣은 KINS 간행물 변동 알림)
+
+# data/guide-sources.json(챗봇에 넣은 간행물) ↔ RASIS 이용자지원간행물 목록을 매일 대조해 관리자 텔레그램으로 알린다.
+# 보내기만 한다. 다시 넣는 일은 사람이 정한다. 알린 것은 data/guide-sources-state.json 에 적어 두 번 알리지 않는다.
+# (봇이 GITHUB_TOKEN 으로 푸시한 커밋은 다른 워크플로를 깨우지 않는다)
+on:
+  schedule:
+    - cron: "40 22 * * *"   # 매일 07:40 KST (22:40 UTC)
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "변동이 없어도 배선 확인용 한 줄을 보낸다"
+        type: boolean
+        default: false
+
+concurrency:
+  group: guide-source-watch
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 scripts/_guide_source_watch.py ${{ inputs.test && '--test' || '' }}
+      - name: Commit state
+        run: |
+          if [ -n "$(git status --porcelain data/guide-sources-state.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/guide-sources-state.json
+            git commit -m "chore: 간행물 대조 상태 갱신"
+            git pull --rebase -q origin main
+            git push -q origin HEAD:main
+          fi
