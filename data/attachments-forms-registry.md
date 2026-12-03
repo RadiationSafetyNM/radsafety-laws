@@ -1,7 +1,7 @@
 ---
 type: 서식레지스트리
 generated_by: scripts/_build_forms_registry.py
-count: 242
+count: 247
 ---
 
 # 서식·별지 레지스트리
@@ -229,6 +229,16 @@ count: 242
 | 서식 | 98 | 판독업무개시전검사신청서 |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=171563433) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=171563435) |
 | 서식 | 99 | 판독업무정기검사신청서 |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=171563439) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=171563441) |
 | 서식 | 9의2 | 지위승계 신고서 |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=171562685) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=171562687) |
+
+## 원자력이용시설의 사고·고장 발생시 보고·공개 규정
+
+| 구분 | 번호 | 제목 | 근거조 | 원본 | PDF |
+|---|---|---|---|---|---|
+| 별지 | 1 | 원자력이용시설 사건 초기 서면보고서(제5조 제1항 관련) | 제5조 | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=151743755) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=151743759) |
+| 별지 | 2 | 원자력이용시설 사건 상세보고서(표지)(제5조 제5항 관련) | 제5조 | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=151743761) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=151743767) |
+| 별지 | 3 | INES Event Rating Form |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=151743769) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=151743773) |
+| 부록 | 1 | 사건보고서 작성지침 |  | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=151743775) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=151743823) |
+| 부록 | 2 | 사건 등급평가 지침(제7조 및 제8조 관련) | 제7조 제8조 | [원본](https://www.law.go.kr/LSW/flDownload.do?flSeq=151743825) | [PDF](https://www.law.go.kr/LSW/flDownload.do?flSeq=151743841) |
 
 ## 의료분야의 방사선안전관리에 관한 기술기준
 

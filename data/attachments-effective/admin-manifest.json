@@ -390,6 +390,21 @@
   "source": "mirror"
  },
  {
+  "stem": "원자력이용시설의 사고·고장 발생시 보고·공개 규정",
+  "no": "0000",
+  "branch": "00",
+  "att_no": "별표0",
+  "title": "보고대상 사건(제4조 관련)",
+  "effective_from": "2025-05-16",
+  "effective_to": null,
+  "sha": "151743295",
+  "serial": "2100000258782",
+  "file_link": "https://www.law.go.kr/LSW/flDownload.do?flSeq=151743295",
+  "pdf_link": "https://www.law.go.kr/LSW/flDownload.do?flSeq=151743753",
+  "md": "data/attachments-effective/admin/parsed/2025-05-16/[별표] 보고대상 사건(제4조 관련)(원자력이용시설의 사고·고장 발생시 보고·공개 규정).md",
+  "source": "direct"
+ },
+ {
   "stem": "의료분야의 방사선안전관리에 관한 기술기준",
   "no": "0001",
   "branch": "00",
