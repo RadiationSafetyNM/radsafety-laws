@@ -22,7 +22,7 @@ import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _embed import embed_query            # noqa: E402  (.env 로드 포함)
-from _prompt import SYS, SYS_UPCOMING, SYS_GUIDE, SYS_GUIDE_DIFF, SYS_PUB, SYS_PUB_DIFF     # noqa: E402
+from _prompt import SYS, SYS_UPCOMING, SYS_GUIDE, SYS_GUIDE_DIFF, SYS_PUB, SYS_PUB_DIFF, SYS_BASIS     # noqa: E402
 from _query import expand                 # noqa: E402
 from _verify import check                 # noqa: E402
 
@@ -126,16 +126,44 @@ def cited_only(sources, answer):
     return keep or sources
 
 
-def ask_guide(question, vec, today=None):
-    """지침 답. 관련 조각이 없으면 None(둘째 칸을 띄우지 않는다). 법령 답과 독립이다."""
+def guide_hits(question, vec):
+    """지침 검색(생성 전). 한 번에 한 자료로만 답한다 — 가장 가까운 조각이 속한 자료(수검 가이드 또는 간행물 1종)."""
     part = guide_part(question)
     pool = [g for g in _rpc('lawbot_guide_match', {'query_embedding': vec, 'match_count': GUIDE_POOL})
             if g['similarity'] >= GUIDE_MIN and (is_pub(g) or (g.get('metadata') or {}).get('part', '').startswith(part))]
     if not pool:
-        return None
-    # 한 번에 한 자료로만 답한다 — 가장 가까운 조각이 속한 자료(수검 가이드 또는 간행물 1종)
+        return []
     gid = (pool[0].get('metadata') or {}).get('guide_id') or 'kins2022'
-    hits = [g for g in pool if ((g.get('metadata') or {}).get('guide_id') or 'kins2022') == gid][:GUIDE_K]
+    return [g for g in pool if ((g.get('metadata') or {}).get('guide_id') or 'kins2022') == gid][:GUIDE_K]
+
+
+BASIS_MAX = 6
+
+
+def basis_rows(ghits, today):
+    """간행물이 기대는 조문(meta.json basis)의 기준일 현행 조각 — 법령 답의 근거 자료에 보탠다. 런타임 ask.ts 와 같은 규칙.
+    간행물의 낱말(폐칼럼 등)은 조문에 없어 질문만으로는 검색되지 않는다. 유사도는 맞은 간행물 조각의 값을 물려준다."""
+    if not ghits or not is_pub(ghits[0]):
+        return []
+    url, key = os.environ['SUPABASE_URL'].rstrip('/'), os.environ['SUPABASE_SERVICE_ROLE_KEY']
+    out = []
+    for b in (ghits[0].get('metadata') or {}).get('basis', []):
+        law, art = b['cite'].rsplit(' ', 1)
+        r = requests.get(f'{url}/rest/v1/lawbot_chunks', timeout=60, headers={'apikey': key, 'Authorization': f'Bearer {key}'},
+                         params={'select': 'chunk_id,content,metadata,effective_from,effective_to', 'metadata->>law_title': f'eq.{law}',
+                                 'metadata->>article': f'eq.{art}', 'metadata->>document_type': 'in.(law,admin_rule)',
+                                 'effective_from': f'lte.{today}', 'or': f'(effective_to.is.null,effective_to.gt.{today})', 'order': 'chunk_id'})
+        r.raise_for_status()
+        out += [{**x, 'similarity': ghits[0]['similarity'], 'basis_of': (ghits[0].get('metadata') or {}).get('law_title', '')} for x in r.json()]
+    return out[:BASIS_MAX]
+
+
+def ask_guide(question, vec, today=None, hits=None):
+    """지침 답. 관련 조각이 없으면 None(둘째 칸을 띄우지 않는다). 법령 답과 독립이다."""
+    hits = guide_hits(question, vec) if hits is None else hits
+    if not hits:
+        return None
+    gid = (hits[0].get('metadata') or {}).get('guide_id') or 'kins2022'
     pub = is_pub(hits[0])
     m0 = hits[0].get('metadata') or {}
     body = '\n\n---\n\n'.join(f"[지침 {n}] {guide_title(g)}\n{g['content'][:CAP]}" for n, g in enumerate(hits, 1))
@@ -177,8 +205,11 @@ def build_prompt(question, hits, up, as_of):
     parts = []
     for n, h in enumerate(hits, 1):
         note = f" (시행 {h['effective_from']}" + (f", {h['effective_to']} 삭제 또는 개정 예정" if h.get('effective_to') else '') + ')'
-        parts.append(f"[자료 {n}] {disp(h)}{note}\n{h['content'][:CAP]}")
-    p = f"{SYS}\n{SYS_UPCOMING}\n\n기준일: {as_of or '오늘'}\n\n[근거 자료]\n" + '\n\n---\n\n'.join(parts)
+        tag = ' 〔안내자료 근거〕' if h.get('basis_of') else ''
+        parts.append(f"[자료 {n}] {disp(h)}{tag}{note}\n{h['content'][:CAP]}")
+    basis_of = next((h['basis_of'] for h in hits if h.get('basis_of')), None)
+    sys_ = f"{SYS}\n{SYS_UPCOMING}" + (f"\n{SYS_BASIS.replace('{title}', basis_of)}" if basis_of else '')
+    p = f"{sys_}\n\n기준일: {as_of or '오늘'}\n\n[근거 자료]\n" + '\n\n---\n\n'.join(parts)
     if up:
         p += '\n\n[시행예정 자료]\n' + '\n\n---\n\n'.join(
             f"[예정 {n}] {disp(u)} — {kdate(u['effective_from'])}부터 시행\n{u['content'][:UP_CAP]}"
@@ -224,9 +255,13 @@ def pending(question, hits):
 def ask(question, as_of=None, guide=True):
     vec = qvec(question)
     hits, up = retrieve(question, as_of, vec=vec)
+    ghits = guide_hits(question, vec) if guide else []
+    basis = basis_rows(ghits, as_of or _kst_today())      # 간행물이 맞았으면 그것이 기대는 조문을 근거 자료 앞에 둔다
+    if basis:
+        hits = basis + [h for h in hits if h['chunk_id'] not in {b['chunk_id'] for b in basis}]
     answer, usage = generate(build_prompt(question, hits, up, as_of))
     return {
-        'guide': ask_guide(question, vec, as_of) if guide else None,      # 지침 답(없으면 None) — 법령 답과 섞지 않는다
+        'guide': ask_guide(question, vec, as_of, hits=ghits) if guide else None,      # 지침 답(없으면 None) — 법령 답과 섞지 않는다
         'question': question, 'as_of': as_of, 'answer': answer,
         'sources': [{'chunk_id': h['chunk_id'], 'title': disp(h), 'effective_from': h['effective_from'],
                      'effective_to': h.get('effective_to'), 'similarity': round(h['similarity'], 3)} for h in hits],
