@@ -16,13 +16,13 @@
 전제: .env 의 GEMINI_API_KEY · SUPABASE_URL · SUPABASE_SERVICE_ROLE_KEY.
 ⚠️ 생성은 실결제(질문 1건 ≈ $0.007). AI Studio 프로젝트 `radsafety` 월 상한을 서빙과 공유.
 """
-import argparse, json, os, re, sys
+import argparse, datetime, json, os, re, sys
 import requests
 import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _embed import embed_query            # noqa: E402  (.env 로드 포함)
-from _prompt import SYS, SYS_UPCOMING, SYS_GUIDE, SYS_GUIDE_DIFF, SYS_PUB, SYS_PUB_DIFF, SYS_BASIS     # noqa: E402
+from _prompt import SYS, SYS_UPCOMING, SYS_GUIDE, SYS_GUIDE_DIFF, SYS_PUB, SYS_PUB_DIFF, SYS_BASIS, SYS_ADDENDA     # noqa: E402
 from _query import expand                 # noqa: E402
 from _verify import check                 # noqa: E402
 
@@ -203,19 +203,51 @@ def retrieve(question, as_of=None, k=None, vec=None):
     return hits, up[:UP_MAX]
 
 
-def build_prompt(question, hits, up, as_of):
+AMEND_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'amend-history.json')
+ADD_MAX, ADD_CAP = 2, 1500
+
+
+def recent_addenda(hits, today):
+    """근거 조문 가운데 최근 1년 안에 개정된 것의 그 개정 부칙. 런타임 ask.ts(amended.ts) 와 같은 규칙."""
+    try:
+        d = json.load(open(AMEND_PATH, encoding='utf-8'))
+    except OSError:
+        return []
+    since = (datetime.date.fromisoformat(today) - datetime.timedelta(days=365)).isoformat()
+    latest, by_key = {}, {a['key']: a for a in d.get('addenda', [])}
+    for x in d['items']:                      # 새 것부터 정렬돼 있다
+        k = (x['law_title'], x['article'])
+        if since <= x['effective'] <= today and k not in latest:
+            latest[k] = x
+    out, seen = [], set()
+    for h in hits:
+        m = h.get('metadata') or {}
+        if m.get('attachment_no'):
+            continue
+        x = latest.get((m.get('law_title'), m.get('article')))
+        a = by_key.get(x['addenda_key']) if x and x.get('addenda_key') else None
+        if a and a['key'] not in seen:
+            seen.add(a['key'])
+            out.append(a)
+    return out[:ADD_MAX]
+
+
+def build_prompt(question, hits, up, as_of, addenda=()):
     parts = []
     for n, h in enumerate(hits, 1):
         note = f" (시행 {h['effective_from']}" + (f", {h['effective_to']} 삭제 또는 개정 예정" if h.get('effective_to') else '') + ')'
         tag = ' 〔안내자료 근거〕' if h.get('basis_of') else ''
         parts.append(f"[자료 {n}] {disp(h)}{tag}{note}\n{h['content'][:CAP]}")
     basis_of = next((h['basis_of'] for h in hits if h.get('basis_of')), None)
-    sys_ = f"{SYS}\n{SYS_UPCOMING}" + (f"\n{SYS_BASIS.replace('{title}', basis_of)}" if basis_of else '')
+    sys_ = f"{SYS}\n{SYS_UPCOMING}" + (f"\n{SYS_BASIS.replace('{title}', basis_of)}" if basis_of else '') + (f'\n{SYS_ADDENDA}' if addenda else '')
     p = f"{sys_}\n\n기준일: {as_of or '오늘'}\n\n[근거 자료]\n" + '\n\n---\n\n'.join(parts)
     if up:
         p += '\n\n[시행예정 자료]\n' + '\n\n---\n\n'.join(
             f"[예정 {n}] {disp(u)} — {kdate(u['effective_from'])}부터 시행\n{u['content'][:UP_CAP]}"
             for n, u in enumerate(up, 1))
+    if addenda:
+        p += '\n\n[개정 부칙]\n' + '\n\n---\n\n'.join(
+            f"[부칙 {n}] {a['law_title']} — {a['effective']} 시행 개정\n{a['text'][:ADD_CAP]}" for n, a in enumerate(addenda, 1))
     return p + f'\n\n[질문]\n{question}'
 
 
@@ -261,16 +293,19 @@ def ask(question, as_of=None, guide=True):
     basis = basis_rows(ghits, as_of or _kst_today())      # 간행물이 맞았으면 그것이 기대는 조문을 근거 자료 앞에 둔다
     if basis:
         hits = basis + [h for h in hits if h['chunk_id'] not in {b['chunk_id'] for b in basis}]
-    answer, usage = generate(build_prompt(question, hits, up, as_of))
+    addenda = recent_addenda(hits, as_of or _kst_today())
+    answer, usage = generate(build_prompt(question, hits, up, as_of, addenda))
     return {
-        'guide': ask_guide(question, vec, as_of, hits=ghits) if guide else None,      # 지침 답(없으면 None) — 법령 답과 섞지 않는다
+        'guide': ask_guide(question, vec, as_of, hits=ghits) if guide else None,
+        'addenda': [a['key'] for a in addenda],      # 지침 답(없으면 None) — 법령 답과 섞지 않는다
         'question': question, 'as_of': as_of, 'answer': answer,
         'sources': [{'chunk_id': h['chunk_id'], 'title': disp(h), 'effective_from': h['effective_from'],
                      'effective_to': h.get('effective_to'), 'similarity': round(h['similarity'], 3)} for h in hits],
         'upcoming': [{'chunk_id': u['chunk_id'], 'title': disp(u), 'effective_from': u['effective_from']} for u in up],
         'pending': pending(question, hits),
         # 검증 표시(전문가 보조용 — 막지 않고 경고만). 런타임 verify.ts 와 같은 규칙.
-        'checks': check(answer, [{'similarity': h['similarity'], 'title': disp(h), 'content': h['content']} for h in hits],
+        'checks': check(answer, [{'similarity': h['similarity'], 'title': disp(h), 'content': h['content']} for h in hits]
+                        + [{'similarity': 0, 'title': f"{a['law_title']} 부칙 " + ' '.join(re.findall(r'제\d+조', a['text'])), 'content': a['text']} for a in addenda],
                         [u['content'] for u in up]),
         'usage': {'in': usage.get('promptTokenCount'), 'out': usage.get('candidatesTokenCount')},
     }

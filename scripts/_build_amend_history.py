@@ -12,7 +12,7 @@ radsafety 앱은 같은 파일로 회원에게 "법령 개정 시행" 알림을 
 한계(화면에도 적는다):
   · 이력은 저장소가 생긴 2026-06 부터다. 그 전의 개정은 "바뀌기 전" 본문이 없다.
   · 공포본 기준이다. 한 공포본에 시행일이 여럿인 법률은 조문별 실제 시행일과 다를 수 있다 — 날짜는 그 공포본의 시행일자.
-  · 부칙·별표·서식의 변경은 담지 않는다(조문 본문만).
+  · 별표·서식의 변경은 담지 않는다(조문 본문 + 그 개정으로 새로 붙은 부칙).
 git 이력 전체가 필요하다 — CI 는 fetch-depth: 0.
 """
 import datetime, glob, json, os, re, subprocess, sys
@@ -47,6 +47,20 @@ def clean(body):
     return re.sub(r'\n{3,}', '\n\n', t).strip()
 
 
+ADD_HEAD = re.compile(r'^(?:#{1,6}\s*)?부\s*칙[^\n<]*<[^>\n]*>', re.M)
+
+
+def addenda_blocks(text):
+    """부칙 묶음 → {머리줄: 본문}. 머리줄 예: '부칙 <제2132호,2026.7.9>'. 개정마다 하나씩 쌓인다."""
+    ms = list(ADD_HEAD.finditer(text))
+    out = {}
+    for i, m in enumerate(ms):
+        head = re.sub(r'^#{1,6}\s*', '', m.group(0)).strip()
+        body = text[m.end():ms[i + 1].start() if i + 1 < len(ms) else len(text)]
+        out[re.sub(r'\s+', '', head)] = (head, re.sub(r'\n{2,}', '\n', clean(body)).strip())
+    return out
+
+
 def versions(path):
     """파일의 공포본 목록(오래된 것부터). [(key, frontmatter, text)] — 같은 공포본은 가장 나중 커밋의 글."""
     out = []
@@ -64,7 +78,7 @@ def main():
     kst = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).date()
     today = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--today=')), kst.isoformat())
     since = (datetime.date.fromisoformat(today) - datetime.timedelta(days=WINDOW_DAYS)).isoformat()
-    items = []
+    items, addenda = [], []
     for folder, doctype, keyname, titlename in KINDS:
         for path in sorted(glob.glob(f'{ROOT}/{folder}/*.md')):
             rel = os.path.relpath(path, ROOT)
@@ -89,7 +103,14 @@ def main():
                 if not eff or eff > today or eff < since:
                     continue                     # 아직 시행 전(개정 예정 화면의 몫)이거나 1년이 지난 것
                 res = diff_articles(t0, t1)
+                # 이 개정으로 새로 붙은 부칙(시행일·경과조치). 조문 본문에는 없는 "언제까지 종전대로 해도 되는가"가 여기 있다.
+                old_add, new_add = addenda_blocks(res['_addenda']['old']), addenda_blocks(res['_addenda']['new'])
+                fresh = [v for k, v in new_add.items() if k not in old_add]
                 title = f1.get(titlename) or os.path.basename(path)[:-3].replace('_', ' ')
+                if fresh and (res['changed'] or res['added'] or res['removed']):
+                    addenda.append({'key': f'{title}:{eff}', 'document_type': doctype, 'law_title': title, 'effective': eff,
+                                    'header': ' / '.join(h for h, _ in fresh),
+                                    'text': '\n\n'.join(f'{h}\n{b}' for h, b in fresh)[:6000]})
                 for kind, arts in (('changed', res['changed']), ('added', res['added']), ('removed', res['removed'])):
                     for no in arts:
                         old, new = res['_old'].get(no), res['_new'].get(no)
@@ -101,14 +122,15 @@ def main():
                             'effective': eff,
                             'promulgated': f1.get('공포일자') or f1.get('발령일자') or '',
                             'amend_type': f1.get('제개정구분', ''),   # 고시만(일부개정·타법개정 등)
+                            'addenda_key': f'{title}:{eff}' if fresh else '',
                             'before': clean(old['body']) if old else '',
                             'after': clean(new['body']) if new else '',
                         })
     # 한 조가 1년 안에 여러 번 바뀌었으면 전부 남긴다(최신이 앞). 답의 한 줄에는 가장 최근 것만 쓴다.
     items.sort(key=lambda x: (x['effective'], x['law_title'], x['article']), reverse=True)
     out = {'generated': today, 'since': since, 'window_days': WINDOW_DAYS,
-           'note': '공포본 기준 · 조문 본문만(부칙·별표·서식 제외) · 이력은 2026-06 이후',
-           'items': items}
+           'note': '공포본 기준 · 조문 본문과 그 개정의 부칙(별표·서식 제외) · 이력은 2026-06 이후',
+           'items': items, 'addenda': addenda}
     old = json.load(open(OUT, encoding='utf-8')) if os.path.exists(OUT) else None
     if old and {k: v for k, v in old.items() if k not in ('generated', 'since')} == {k: v for k, v in out.items() if k not in ('generated', 'since')} \
             and '--force' not in sys.argv:
