@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """수검 가이드 전사본(data/guides/kins-2022/pages) → 점검 항목 단위 청크 (2026-11-27).
++ KINS 이용자지원간행물(data/guides/pubs/*) → 절 단위 청크 (2026-12-03, pub_rows).
 
 산출 = data/chunks/guide_chunks.jsonl. 법령 청크(law_chunk_versions.jsonl)와 **섞지 않는다** — 지침은
 구속력이 없는 실무 안내라 자료 등급(document_type=guide)으로 따로 검색한다.
@@ -50,17 +51,22 @@ PUBLISHED = '2022-10-31'      # 개정 6판 발행 2022년 10월(판권 쪽) —
 LAWS = f'{ROOT}/data/chunks/law_chunk_versions.jsonl'
 
 
-def law_status(today):
-    """(법령명, 조) → {'amended': 발간 뒤 마지막 개정일, 'upcoming': 시행예정 변경일}. 현행 판본 본문의 <개정 …> 꼬리표 기준."""
-    cur, up = {}, {}
+def law_status(today, published=PUBLISHED):
+    """(법령명, 조) → {'amended': 발간 뒤 마지막 개정일, 'upcoming': 시행예정 변경일}.
+    법령(law): 현행 판본 본문의 <개정 …> 꼬리표 기준 — 조 단위로 안다.
+    고시(admin_rule): 조문에 꼬리표가 없다. 현행 판본의 발령일이 발간 뒤면 '고시가 개정됐다'까지만 안다
+    (어느 조가 바뀌었는지는 모른다) → 'whole': True 를 달아 "개정 의심 — 확인 필요"로 표시한다."""
+    cur, up, rule = {}, {}, {}
     for line in open(LAWS, encoding='utf-8'):
         d = json.loads(line)
         m = d['metadata']
-        if m.get('document_type') != 'law':
+        if m.get('document_type') not in ('law', 'admin_rule'):
             continue
         k = (m['law_title'], m['article'])
         if d['effective_from'] <= today and (d['effective_to'] is None or d['effective_to'] > today):
             cur.setdefault(k, []).append(d['content'])
+            if m['document_type'] == 'admin_rule':
+                rule[k] = max(str(m.get('promulgate_date') or ''), d['effective_from']) if m.get('status') != '제정' else ''
             if d['effective_to']:
                 up[k] = min(up.get(k, '9999'), d['effective_to'])
         elif d['effective_from'] > today:
@@ -70,9 +76,81 @@ def law_status(today):
         tags = ' '.join(t for b in bodies for t in re.findall(r'<(?:개정|신설|본조신설|전문개정)[^>]*>', b))
         ds = [f'{y}-{int(mo):02d}-{int(dd):02d}' for y, mo, dd in re.findall(r'(20\d\d)\.\s?(\d+)\.\s?(\d+)', tags)]
         last = max(ds, default='')
-        if last > PUBLISHED or k in up:
-            out[k] = {'amended': last if last > PUBLISHED else None, 'upcoming': up.get(k)}
+        whole = False
+        if k in rule and not ds:
+            last, whole = rule[k], True
+        if last > published or k in up:
+            out[k] = {'amended': last if last > published else None, 'upcoming': up.get(k)}
+            if whole and last > published:
+                out[k]['whole'] = True
     return out, set(cur)
+
+
+PUBS = f'{ROOT}/data/guides/pubs'
+ANY_CITE = re.compile(r'「?([가-힣][가-힣 ·ㆍ]*?(?:법 시행령|법 시행규칙|법|규정|기준))」?\s*제\s?(\d+)조(의\s?\d+)?')
+
+
+def pub_rows(today):
+    """KINS 이용자지원간행물(짧은 지침·안내자료) → 청크. data/guides/pubs/<이름>/{meta.json, pages/pNNN.md}.
+    수검 가이드와 달리 조문 번호를 적지 않는 자료가 많다 — 기대는 조문은 meta.json 의 basis 에 사람이 지정한다.
+    쪼개는 단위는 '## ' 제목. 짧은 조각은 앞 조각에 붙인다. part 는 비운다(수검 가이드의 편 거르기와 겹치지 않게)."""
+    rows = []
+    for meta_path in sorted(glob.glob(f'{PUBS}/*/meta.json')):
+        meta = json.load(open(meta_path, encoding='utf-8'))
+        status, known = law_status(today, meta['published'])
+        secs, cur = [], None
+        for pg in sorted(glob.glob(f'{os.path.dirname(meta_path)}/pages/p*.md')):
+            n = int(re.search(r'p(\d+)\.md$', pg).group(1))
+            for raw in open(pg, encoding='utf-8').read().split('\n'):
+                if raw.startswith('<!-- page') or raw.startswith('# '):
+                    continue
+                h = re.match(r'^##\s+(.*)$', raw)
+                if h:
+                    cur = {'sec': h.group(1).strip(), 'lines': [], 'pages': [n]}
+                    secs.append(cur)
+                elif cur is None:
+                    continue                 # 첫 제목 앞(문서 제목·작성 부서 줄)은 버린다
+                else:
+                    cur['lines'].append(raw + '\n')
+                    if n not in cur['pages']:
+                        cur['pages'].append(n)
+        merged = []
+        for c in secs:
+            body = ''.join(c['lines']).strip()
+            if not body:
+                continue
+            if merged and len(body) < MIN:
+                merged[-1]['lines'] += [f"\n{c['sec']}\n"] + c['lines']
+                merged[-1]['sec'] += f" · {c['sec']}"
+                merged[-1]['pages'] += [p for p in c['pages'] if p not in merged[-1]['pages']]
+            else:
+                merged.append(c)
+        basis = [b['cite'] for b in meta.get('basis', [])]
+        for i, c in enumerate(merged, 1):
+            body = re.sub(r'\n{3,}', '\n\n', ''.join(c['lines'])).strip()
+            cs = list(basis)
+            for m in ANY_CITE.finditer(body):
+                x = f"{m.group(1).strip()} 제{m.group(2)}조" + (re.sub(r'\s', '', m.group(3)) if m.group(3) else '')
+                if x not in cs and (x.rsplit(' ', 1)[0], x.rsplit(' ', 1)[1]) in known:
+                    cs.append(x)
+            changed = []
+            for c_ in cs:
+                law, art = c_.rsplit(' ', 1)
+                if (law, art) not in known:
+                    changed.append({'cite': c_, 'amended': None, 'upcoming': None, 'gone': True})
+                elif (law, art) in status:
+                    changed.append({'cite': c_, **status[(law, art)]})
+            pages = f"{c['pages'][0]}" + (f"~{c['pages'][-1]}" if len(c['pages']) > 1 else '')
+            rows.append({
+                'chunk_id': f"{meta['guide_id']}#{i:02d}", 'effective_from': meta['published'], 'effective_to': None,
+                'content': f"「{meta['title']}」 {c['sec']} (p.{pages})\n\n{body}",
+                'metadata': {'document_type': 'guide', 'guide_id': meta['guide_id'], 'law_title': meta['title'], 'short': meta.get('short', meta['title']),
+                             'publisher': meta['publisher'], 'edition': meta['edition'], 'binding': False,
+                             'published': meta['published'], 'published_label': meta['published_label'],
+                             'part': '', 'chapter': '', 'section': c['sec'], 'subsection': '',
+                             'pdf_pages': c['pages'], 'printed_pages': pages, 'cites': cs, 'cites_changed': changed,
+                             'basis': meta.get('basis', [])}})
+    return rows
 
 
 def main():
@@ -164,6 +242,8 @@ def main():
                          'publisher': '한국원자력안전기술원(KINS)', 'edition': '2022', 'binding': False,
                          'part': p['part'], 'chapter': p['chap'], 'section': p['sec'], 'subsection': ' > '.join(x for x in (p['sub'], p['sub2']) if x),
                          'pdf_pages': c['pages'], 'printed_pages': printed, 'cites': cs, 'cites_changed': changed}})
+    pubs = pub_rows(today)
+    rows += pubs
     ids = [r['chunk_id'] for r in rows]
     if len(ids) != len(set(ids)):
         sys.exit('chunk_id 중복 — 산출하지 않음')
@@ -174,6 +254,9 @@ def main():
     out = sum(len(re.sub(r'\s', '', ''.join(c['lines']))) for c in merged)
     print(f'청크 {len(rows)} · 본문 {out:,}자(공백 제외) / 전사본 전체 {src:,}자 · 최장 {max(len(r["content"]) for r in rows)} · 최단 {min(len(r["content"]) for r in rows)}')
     print(f'인용 조문 중 발간(2022-10) 뒤 개정·변경예정이 있는 청크 {sum(bool(r["metadata"]["cites_changed"]) for r in rows)} · 현행 법령에서 못 찾은 인용(삭제·이동) {sorted(unknown)}')
+    if pubs:
+        print(f'간행물 청크 {len(pubs)} ({len({r["metadata"]["guide_id"] for r in pubs})}종) · 기대는 조문이 발간 뒤 개정·변경예정인 청크 {sum(bool(r["metadata"]["cites_changed"]) for r in pubs)}'
+              f' · 현행에 없는 조문 {sorted({c["cite"] for r in pubs for c in r["metadata"]["cites_changed"] if c.get("gone")})}')
     if unknown and os.environ.get('GITHUB_ACTIONS'):
         print(f'::warning::수검 가이드가 인용한 조문이 현행 법령에 없습니다: {sorted(unknown)}')
     if '-v' in sys.argv:

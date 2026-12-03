@@ -22,7 +22,7 @@ import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _embed import embed_query            # noqa: E402  (.env 로드 포함)
-from _prompt import SYS, SYS_UPCOMING, SYS_GUIDE, SYS_GUIDE_DIFF     # noqa: E402
+from _prompt import SYS, SYS_UPCOMING, SYS_GUIDE, SYS_GUIDE_DIFF, SYS_PUB, SYS_PUB_DIFF     # noqa: E402
 from _query import expand                 # noqa: E402
 from _verify import check                 # noqa: E402
 
@@ -91,8 +91,14 @@ def qvec(question):
 
 def guide_title(g):
     m = g.get('metadata') or {}
+    if is_pub(g):                    # KINS 이용자지원간행물 — 편이 없다
+        return f"{m.get('short') or m.get('law_title')} {m.get('section', '')} (p.{m.get('printed_pages', '?')})"
     crumbs = [x for x in (m.get('part'), m.get('section') or m.get('chapter'), m.get('subsection')) if x]
     return f"수검 가이드(2022) {' > '.join(crumbs)} (p.{m.get('printed_pages', '?')})"
+
+
+def is_pub(g):
+    return ((g.get('metadata') or {}).get('guide_id') or 'kins2022') != 'kins2022'
 
 
 def guide_part(question):
@@ -100,13 +106,14 @@ def guide_part(question):
     return next((p for p, words in PARTS if any(w in question for w in words)), 'Part 1')
 
 
-def current_article(cite, today):
+def current_article(cite, today, rule=False):
     """'원자력안전법 시행규칙 제121조' → 기준일 현행 본문(조각이 여럿이면 이어 붙임)."""
     law, art = cite.rsplit(' ', 1)
     url, key = os.environ['SUPABASE_URL'].rstrip('/'), os.environ['SUPABASE_SERVICE_ROLE_KEY']
     r = requests.get(f'{url}/rest/v1/lawbot_chunks', timeout=60, headers={'apikey': key, 'Authorization': f'Bearer {key}'},
                      params={'select': 'chunk_id,content', 'metadata->>law_title': f'eq.{law}', 'metadata->>article': f'eq.{art}',
-                             'metadata->>document_type': 'eq.law', 'effective_from': f'lte.{today}',
+                             # 고시는 수치가 별표에 있다 — 그 조가 위임한 별표 조각까지 함께 가져온다
+                             'metadata->>document_type': 'in.(admin_rule,attachment)' if rule else 'eq.law', 'effective_from': f'lte.{today}',
                              'or': f'(effective_to.is.null,effective_to.gt.{today})', 'order': 'chunk_id'})
     r.raise_for_status()
     return '\n'.join(x['content'] for x in r.json())[:DIFF_CAP]
@@ -122,10 +129,15 @@ def cited_only(sources, answer):
 def ask_guide(question, vec, today=None):
     """지침 답. 관련 조각이 없으면 None(둘째 칸을 띄우지 않는다). 법령 답과 독립이다."""
     part = guide_part(question)
-    hits = [g for g in _rpc('lawbot_guide_match', {'query_embedding': vec, 'match_count': GUIDE_POOL})
-            if g['similarity'] >= GUIDE_MIN and (g.get('metadata') or {}).get('part', '').startswith(part)][:GUIDE_K]
-    if not hits:
+    pool = [g for g in _rpc('lawbot_guide_match', {'query_embedding': vec, 'match_count': GUIDE_POOL})
+            if g['similarity'] >= GUIDE_MIN and (is_pub(g) or (g.get('metadata') or {}).get('part', '').startswith(part))]
+    if not pool:
         return None
+    # 한 번에 한 자료로만 답한다 — 가장 가까운 조각이 속한 자료(수검 가이드 또는 간행물 1종)
+    gid = (pool[0].get('metadata') or {}).get('guide_id') or 'kins2022'
+    hits = [g for g in pool if ((g.get('metadata') or {}).get('guide_id') or 'kins2022') == gid][:GUIDE_K]
+    pub = is_pub(hits[0])
+    m0 = hits[0].get('metadata') or {}
     body = '\n\n---\n\n'.join(f"[지침 {n}] {guide_title(g)}\n{g['content'][:CAP]}" for n, g in enumerate(hits, 1))
     changed, seen = [], set()
     for g in hits:                     # 지침이 인용한 조문 중 발간 뒤 개정·변경예정인 것(빌드 때 계산해 둔 값)
@@ -133,19 +145,22 @@ def ask_guide(question, vec, today=None):
             if c['cite'] not in seen:
                 seen.add(c['cite'])
                 changed.append(c)
-    prompt = f'{SYS_GUIDE}'
-    amended = [c['cite'] for c in changed if c.get('amended')][:DIFF_MAX]
-    cur = [(c, current_article(c, today or _kst_today())) for c in amended]
+    prompt = SYS_GUIDE
+    if pub:
+        prompt = (SYS_PUB.replace('{publisher}', m0.get('publisher', '')).replace('{title}', m0.get('law_title', ''))
+                  .replace('{published}', m0.get('published_label', '')))
+    amended = [c for c in changed if c.get('amended')][:DIFF_MAX]
+    cur = [(c['cite'], current_article(c['cite'], today or _kst_today(), rule=bool(c.get('whole')))) for c in amended]
     cur = [(c, t) for c, t in cur if t]
     if cur:
-        prompt += f'\n{SYS_GUIDE_DIFF}'
+        prompt += f"\n{SYS_PUB_DIFF if pub else SYS_GUIDE_DIFF}"
     prompt += f'\n\n[지침 자료]\n{body}'
     if cur:
         prompt += '\n\n[현행 조문]\n' + '\n\n---\n\n'.join(f'[현행] {c}\n{t}' for c, t in cur)
     answer, usage = generate(f'{prompt}\n\n[질문]\n{question}')
     if '「지침 근거」 없음' in answer or '해당 내용이 없습니다' in answer[:40]:
         return None                    # 모델이 관련 없다고 본 경우 — 빈 칸을 띄우지 않는다
-    return {'answer': answer, 'changed': changed,
+    return {'answer': answer, 'changed': changed, 'guide_id': gid,
             'sources': cited_only([{'chunk_id': g['chunk_id'], 'title': guide_title(g), 'similarity': round(g['similarity'], 3)} for g in hits], answer),
             'usage': {'in': usage.get('promptTokenCount'), 'out': usage.get('candidatesTokenCount')}}
 
