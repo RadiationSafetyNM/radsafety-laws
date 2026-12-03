@@ -29,6 +29,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # 개정 이력(_build_amend_history.py)이 옛 공포본을 git 이력에서 읽는다
 
       - name: Fetch laws (legalize-kr)
         run: bash scripts/update_laws.sh data/laws
@@ -98,6 +100,8 @@ jobs:
           # 수검 가이드 청크(2026-11-27) — 본문은 그대로여도 '인용 조문이 발간 뒤 바뀌었는가'(cites_changed)는
           # 법령 청크에서 다시 계산된다. 법령이 개정되거나 시행예정이 시행되는 날 값이 달라진다.
           python3 scripts/_build_guide_chunks.py 2>&1 | tee /tmp/guide.log
+          # 최근 1년 개정 이력(조문별 개정 전후) — 챗봇의 '최근 개정' 한 줄·전후 비교 화면, 앱의 개정 알림이 읽는다
+          python3 scripts/_build_amend_history.py 2>&1 | tee /tmp/amend_history.log
           {
             echo ''
             echo '### 청크 재생성'
@@ -127,7 +131,7 @@ jobs:
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add data/laws data/admin-rules data/admin-rules-effective data/attachments data/attachments-effective data/attachments-parsed \
-                  data/chunks data/attachments-forms-registry.md
+                  data/chunks data/attachments-forms-registry.md data/amend-history.json
           if git diff --cached --quiet; then
             echo "변경 없음 — 커밋 생략"
             echo "pushed=false" >> "$GITHUB_OUTPUT"
