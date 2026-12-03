@@ -102,7 +102,7 @@ def pub_rows(today):
         for pg in sorted(glob.glob(f'{os.path.dirname(meta_path)}/pages/p*.md')):
             n = int(re.search(r'p(\d+)\.md$', pg).group(1))
             for raw in open(pg, encoding='utf-8').read().split('\n'):
-                if raw.startswith('<!-- page') or raw.startswith('# '):
+                if raw.startswith('<!--') or raw.startswith('# '):     # 쪽 표시·전사 주석·문서 제목
                     continue
                 h = re.match(r'^##\s+(.*)$', raw)
                 if h:
