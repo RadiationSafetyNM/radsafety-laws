@@ -219,7 +219,7 @@ def prep_rows(today):
 SOS = f'{ROOT}/data/guides/sos/items.json'
 # 규제해석 SOS 를 표에 올릴지. 카드 전용 검색 함수(sql/003_lawbot_card_match.sql)가 DB 에 적용된 뒤에만 True —
 # 그 전에 올리면 lawbot_guide_match 가 돌려주는 10행을 SOS 가 차지해 지침 답이 밀려난다.
-SOS_LIVE = False
+SOS_LIVE = True
 
 
 def sos_rows(today):
