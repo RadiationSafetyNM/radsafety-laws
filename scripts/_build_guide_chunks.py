@@ -177,11 +177,12 @@ def prep_rows(today):
         nospace = {(re.sub(r'\s', '', k[0]), k[1]): k for k in known}
         for c in src['cases']:
             changed = []
-            for m in PREP_CITE.finditer(c.get('basis', '')):
+            # '동법 시행령'·'동 법' 은 이 공지들에서 원자력안전법을 가리킨다
+            for m in PREP_CITE.finditer(re.sub(r'동\s?법', '원자력안전법', c.get('basis', ''))):
                 k = nospace.get((re.sub(r'\s', '', m.group(1)), f"제{m.group(2)}조" + (re.sub(r'\s', '', m.group(3)) if m.group(3) else '')))
                 if k and k in status and f'{k[0]} {k[1]}' not in [x['cite'] for x in changed]:
                     changed.append({'cite': f'{k[0]} {k[1]}', **status[k]})
-            case = {'id': c['id'], 'kind': c['kind'], 'year': src['inspection_year'], 'category': c['category'], 'title': c['title'],
+            case = {'id': c['id'], 'kind': c['kind'], 'year': c.get('year', src['inspection_year']), 'category': c['category'], 'title': c['title'],
                     'text': c['text'], 'basis': c.get('basis', ''), 'lesson': c.get('lesson', ''), 'changed': changed,
                     'source': src['short'], 'source_title': src['title'], 'published': src['published']}
             for s in c['items']:
