@@ -216,6 +216,42 @@ def prep_rows(today):
     return rows
 
 
+SOS = f'{ROOT}/data/guides/sos/items.json'
+# 규제해석 SOS 를 표에 올릴지. 카드 전용 검색 함수(sql/003_lawbot_card_match.sql)가 DB 에 적용된 뒤에만 True —
+# 그 전에 올리면 lawbot_guide_match 가 돌려주는 10행을 SOS 가 차지해 지침 답이 밀려난다.
+SOS_LIVE = False
+
+
+def sos_rows(today):
+    """RASIS 방사선규제해석 SOS(원자력안전위원회 유권해석 사례) → 글 하나에 조각 하나(document_type='sos').
+    답으로 다시 쓰지 않고 「관련 규제해석」 카드로 원문 그대로 보인다. 검색 글 = 제목 + 간략설명(없으면 법령해석 앞부분).
+    해석은 공개 당시 법령 기준이다 — 본문·관련규정이 든 조문이 공개일 뒤 바뀌었으면 changed 에 적는다."""
+    if not os.path.exists(SOS):
+        return []
+    src = json.load(open(SOS, encoding='utf-8'))
+    cache, rows = {}, []
+    for i in src['items']:
+        if i['published'] not in cache:
+            status, known = law_status(today, i['published'])
+            cache[i['published']] = (status, {(re.sub(r'\s', '', k[0]), k[1]): k for k in known})
+        status, nospace = cache[i['published']]
+        changed = []
+        for m in PREP_CITE.finditer(re.sub(r'[‘’“”「」\'"]', '', re.sub(r'동\s?법', '원자력안전법', i['refs'] + '\n' + i['interpretation']))):
+            k = nospace.get((re.sub(r'\s', '', m.group(1)), f"제{m.group(2)}조" + (re.sub(r'\s', '', m.group(3)) if m.group(3) else '')))
+            if k and k in status and f'{k[0]} {k[1]}' not in [x['cite'] for x in changed]:
+                changed.append({'cite': f'{k[0]} {k[1]}', **status[k]})
+        lead = i['summary'] or i['interpretation'][:400]
+        rows.append({
+            'chunk_id': f"kins-sos#{i['mng_no']}", 'effective_from': i['published'], 'effective_to': None,
+            'content': f"규제해석 SOS {i['mng_no']} ({' · '.join([i['category']] + i['keywords'])})\n질의: {i['title']}\n\n{lead}",
+            'metadata': {'document_type': 'sos', 'guide_id': 'kins-sos', 'law_title': '방사선규제해석 SOS', 'publisher': '원자력안전위원회(KINS 공개)',
+                         'binding': False, 'part': '', 'mng_no': i['mng_no'], 'title': i['title'], 'published': i['published'],
+                         'category': i['category'], 'keywords': i['keywords'], 'summary': i['summary'],
+                         'interpretation': i['interpretation'], 'refs': i['refs'], 'url': src['url'],
+                         'changed': changed, 'cites': [], 'cites_changed': []}})
+    return rows
+
+
 def main():
     import datetime
     # 한국 날짜 기준(CI 는 UTC 로 돈다 — 시행일 0시 경계에서 하루 어긋나지 않게)
@@ -309,6 +345,9 @@ def main():
     rows += pubs
     prep = prep_rows(today)
     rows += prep
+    sos = sos_rows(today)
+    if SOS_LIVE or '--with-sos' in sys.argv:
+        rows += sos
     ids = [r['chunk_id'] for r in rows]
     if len(ids) != len(set(ids)):
         sys.exit('chunk_id 중복 — 산출하지 않음')
@@ -326,6 +365,9 @@ def main():
         case_rows = [r for r in prep if r['metadata'].get('case_id')]
         print(f'수검 준비 청크 {len(prep)} (항목 {len(prep) - len(case_rows)} · 지적·권고 사례 {len(case_rows)})'
               f' · 근거 조문이 공지 뒤 바뀌었거나 바뀔 예정인 사례 {sum(bool(r["metadata"]["cases"][0]["changed"]) for r in case_rows)}')
+    if sos:
+        print(f'규제해석 SOS 청크 {len(sos)} ({"표에 올림" if SOS_LIVE or "--with-sos" in sys.argv else "대기 — SOS_LIVE=False"})'
+              f' · 관련 조문이 공개 뒤 바뀌었거나 바뀔 예정인 글 {sum(bool(r["metadata"]["changed"]) for r in sos)}')
     if unknown and os.environ.get('GITHUB_ACTIONS'):
         print(f'::warning::수검 가이드가 인용한 조문이 현행 법령에 없습니다: {sorted(unknown)}')
     if '-v' in sys.argv:

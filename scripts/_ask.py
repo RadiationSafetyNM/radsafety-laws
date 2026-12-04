@@ -132,7 +132,7 @@ def guide_hits(question, vec):
     part = guide_part(question)
     # 같은 표에 수검 준비 항목(document_type='prep', 카드로만 보이는 자료)이 함께 있다 — 넉넉히 받아 지침 조각만 남긴다
     found = [g for g in _rpc('lawbot_guide_match', {'query_embedding': vec, 'match_count': GUIDE_FETCH})
-             if (g.get('metadata') or {}).get('document_type') != 'prep'][:GUIDE_POOL]
+             if (g.get('metadata') or {}).get('document_type') not in ('prep', 'sos')][:GUIDE_POOL]
     pool = [g for g in found
             if g['similarity'] >= GUIDE_MIN and (is_pub(g) or (g.get('metadata') or {}).get('part', '').startswith(part))]
     if not pool:
