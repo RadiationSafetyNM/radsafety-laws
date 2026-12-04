@@ -99,6 +99,8 @@ jobs:
           python3 scripts/_build_chunks.py 2>&1 | tee /tmp/chunks.log
           # 수검 가이드 청크(2026-11-27) — 본문은 그대로여도 '인용 조문이 발간 뒤 바뀌었는가'(cites_changed)는
           # 법령 청크에서 다시 계산된다. 법령이 개정되거나 시행예정이 시행되는 날 값이 달라진다.
+          # 회원 앱(radsafety-pwa main)의 수검 준비 항목 사본 — 실패하면 기존 사본을 그대로 쓴다
+          python3 scripts/_sync_prep_items.py 2>&1 | tee /tmp/prep.log
           python3 scripts/_build_guide_chunks.py 2>&1 | tee /tmp/guide.log
           # 최근 1년 개정 이력(조문별 개정 전후) — 챗봇의 '최근 개정' 한 줄·전후 비교 화면, 앱의 개정 알림이 읽는다
           python3 scripts/_build_amend_history.py 2>&1 | tee /tmp/amend_history.log

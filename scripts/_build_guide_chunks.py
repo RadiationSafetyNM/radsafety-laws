@@ -155,6 +155,66 @@ def pub_rows(today):
     return rows
 
 
+PREP = f'{ROOT}/data/guides/prep/items.json'
+FINDINGS = f'{ROOT}/data/guides/findings'
+PREP_CITE = re.compile(r'([가-힣][가-힣 ·ㆍ]*?(?:법 시행령|법 시행규칙|법|규정|기준|규칙))(?:\([^)]*\))?\s*제\s?(\d+)조(의\s?\d+)?')
+PREP_SKIP = ('판매분야', '생산분야')       # 챗봇 이용자는 병원(RI등 허가사용자) — 판매·생산 전용 항목은 넣지 않는다
+
+
+def prep_rows(today):
+    """회원 앱의 수검 준비 항목(사본 data/guides/prep/items.json) + KINS 방사선안전공지의 지적·권고 사례
+    (data/guides/findings/*.json) → 항목 하나에 조각 하나. 답을 생성하는 자료가 아니라 「관련 수검 준비 항목」
+    카드로 원문 그대로 보인다(document_type='prep' — 지침 답 검색에서는 뺀다). 사례의 관련근거 조문이
+    공지 배포 뒤 개정됐으면 사례마다 changed 에 적는다(법령 이름은 띄어쓰기를 무시하고 맞춘다 — 못 맞추면 표시하지 않는다)."""
+    if not os.path.exists(PREP):
+        return []
+    items = [i for i in json.load(open(PREP, encoding='utf-8'))['items'] if i['category'] not in PREP_SKIP]
+    slugs = {i['slug'] for i in items}
+    by_item = {}
+    for fp in sorted(glob.glob(f'{FINDINGS}/*.json'), reverse=True):        # 최근 공지가 앞에 오게
+        src = json.load(open(fp, encoding='utf-8'))
+        status, known = law_status(today, src['published'])
+        nospace = {(re.sub(r'\s', '', k[0]), k[1]): k for k in known}
+        for c in src['cases']:
+            changed = []
+            for m in PREP_CITE.finditer(c.get('basis', '')):
+                k = nospace.get((re.sub(r'\s', '', m.group(1)), f"제{m.group(2)}조" + (re.sub(r'\s', '', m.group(3)) if m.group(3) else '')))
+                if k and k in status and f'{k[0]} {k[1]}' not in [x['cite'] for x in changed]:
+                    changed.append({'cite': f'{k[0]} {k[1]}', **status[k]})
+            case = {'id': c['id'], 'kind': c['kind'], 'year': src['inspection_year'], 'category': c['category'], 'title': c['title'],
+                    'text': c['text'], 'basis': c.get('basis', ''), 'lesson': c.get('lesson', ''), 'changed': changed,
+                    'source': src['short'], 'source_title': src['title'], 'published': src['published']}
+            for s in c['items']:
+                if s not in slugs:
+                    sys.exit(f"지적 사례 {c['id']} 가 가리키는 수검 준비 항목이 없음: {s}")
+                by_item.setdefault(s, []).append(case)
+    rows, seen = [], set()
+    meta = lambda extra: {'document_type': 'prep', 'guide_id': 'radsafety-prep', 'law_title': 'RadSafety 수검 준비 목록',   # noqa: E731
+                          'publisher': 'RadSafety', 'binding': False, 'part': '', 'cites': [], 'cites_changed': [], **extra}
+    for i in items:
+        cases = by_item.get(i['slug'], [])
+        topics = [t if len(t) <= 140 else t[:140] + '…' for t in i['topics']]
+        card = {'slug': i['slug'], 'title': i['title'], 'category': i['category'], 'url': i['url'], 'docs': i['docs']}
+        # 항목 조각: 제목·준비 서류·점검 주제. 내용이 제목뿐인 항목은 넣지 않는다(짧은 글은 아무 질문에나 가깝게 나온다).
+        if i['docs'] or topics:
+            parts = [f"수검 준비 항목: {i['title']}" + (f" ({i['category']})" if i['category'] else '')]
+            if i['docs']:
+                parts.append('준비 서류\n' + '\n'.join(f'- {d}' for d in i['docs']))
+            if topics:
+                parts.append('점검 주제\n' + '\n'.join(f'- {t}' for t in topics))
+            rows.append({'chunk_id': f"radsafety-prep#{i['slug']}", 'effective_from': '2022-01-01', 'effective_to': None,
+                         'content': '\n\n'.join(parts), 'metadata': meta({**card, 'topics': topics, 'cases': cases})})
+        # 사례 조각: 사례 하나에 하나(여러 항목에 걸친 사례는 첫 항목에 단다) — 항목 글에 섞으면 검색이 흐려진다.
+        for c in cases:
+            if c['id'] in seen:
+                continue
+            seen.add(c['id'])
+            rows.append({'chunk_id': f"radsafety-prep#case-{c['id']}", 'effective_from': c['published'], 'effective_to': None,
+                         'content': f"정기검사 {c['kind']} 사례({c['year']}년도) — {c['title']}\n\n{c['text']}\n\n교훈: {c['lesson']}\n\n관련 수검 준비 항목: {i['title']}",
+                         'metadata': meta({**card, 'topics': [], 'cases': [c], 'case_id': c['id']})})
+    return rows
+
+
 def main():
     import datetime
     # 한국 날짜 기준(CI 는 UTC 로 돈다 — 시행일 0시 경계에서 하루 어긋나지 않게)
@@ -246,6 +306,8 @@ def main():
                          'pdf_pages': c['pages'], 'printed_pages': printed, 'cites': cs, 'cites_changed': changed}})
     pubs = pub_rows(today)
     rows += pubs
+    prep = prep_rows(today)
+    rows += prep
     ids = [r['chunk_id'] for r in rows]
     if len(ids) != len(set(ids)):
         sys.exit('chunk_id 중복 — 산출하지 않음')
@@ -259,6 +321,10 @@ def main():
     if pubs:
         print(f'간행물 청크 {len(pubs)} ({len({r["metadata"]["guide_id"] for r in pubs})}종) · 기대는 조문이 발간 뒤 개정·변경예정인 청크 {sum(bool(r["metadata"]["cites_changed"]) for r in pubs)}'
               f' · 현행에 없는 조문 {sorted({c["cite"] for r in pubs for c in r["metadata"]["cites_changed"] if c.get("gone")})}')
+    if prep:
+        case_rows = [r for r in prep if r['metadata'].get('case_id')]
+        print(f'수검 준비 청크 {len(prep)} (항목 {len(prep) - len(case_rows)} · 지적·권고 사례 {len(case_rows)})'
+              f' · 근거 조문이 공지 뒤 바뀌었거나 바뀔 예정인 사례 {sum(bool(r["metadata"]["cases"][0]["changed"]) for r in case_rows)}')
     if unknown and os.environ.get('GITHUB_ACTIONS'):
         print(f'::warning::수검 가이드가 인용한 조문이 현행 법령에 없습니다: {sorted(unknown)}')
     if '-v' in sys.argv:

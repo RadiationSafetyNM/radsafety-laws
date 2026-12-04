@@ -35,6 +35,7 @@ UP_MAX, UP_CAP = 8, 6000   # 시행예정 자료는 덧붙임용이라 근거보
 # 잠정값(2026-11-27, 질문 4개 실측: 관련 0.72~0.79 · 무관 0.67). 지침 평가 문항으로 다시 정할 것.
 GUIDE_K, GUIDE_MIN = 3, 0.70
 GUIDE_POOL = 10        # 편(Part)으로 거르기 전 후보 수(lawbot_guide_match 상한)
+GUIDE_FETCH = 40      # 수검 준비 항목 조각이 섞여 와도 지침 후보 GUIDE_POOL 개가 남도록
 # 가이드는 수검자 종류별 세 편이고 같은 절 제목이 편마다 되풀이된다. 편을 가리지 않으면 허가사용자(병원) 질문에
 # 업무대행자 편 조각이 섞여 답에 들어간다(2026-11-27 운영 화면에서 확인). 질문 낱말로 한 편만 고른다 — 기본은 Part 1.
 PARTS = [('Part 2', ('업무대행',)), ('Part 3', ('운반', '포장', '운송'))]
@@ -129,7 +130,10 @@ def cited_only(sources, answer):
 def guide_hits(question, vec):
     """지침 검색(생성 전). 한 번에 한 자료로만 답한다 — 가장 가까운 조각이 속한 자료(수검 가이드 또는 간행물 1종)."""
     part = guide_part(question)
-    pool = [g for g in _rpc('lawbot_guide_match', {'query_embedding': vec, 'match_count': GUIDE_POOL})
+    # 같은 표에 수검 준비 항목(document_type='prep', 카드로만 보이는 자료)이 함께 있다 — 넉넉히 받아 지침 조각만 남긴다
+    found = [g for g in _rpc('lawbot_guide_match', {'query_embedding': vec, 'match_count': GUIDE_FETCH})
+             if (g.get('metadata') or {}).get('document_type') != 'prep'][:GUIDE_POOL]
+    pool = [g for g in found
             if g['similarity'] >= GUIDE_MIN and (is_pub(g) or (g.get('metadata') or {}).get('part', '').startswith(part))]
     if not pool:
         return []
