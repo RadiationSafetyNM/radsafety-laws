@@ -254,6 +254,7 @@ def sos_rows(today):
 
 ART = re.compile(r'제\s?(\d+)조(의\s?\d+)?(?:\s?\(([^()]{2,40})\))?')
 _nt = lambda s: re.sub(r'[\s·ㆍ,.]', '', s or '')   # noqa: E731
+RENUM = f'{ROOT}/data/guides/renumbered.json'   # 확인된 조문 번호 이동표(법령 부칙으로 시행일까지 확인한 것)
 MOVED_MIN = 2          # 같은 이동을 가리키는 자료가 이만큼은 있어야 믿는다(한 곳뿐이면 원문의 오타일 수 있다)
 
 
@@ -310,8 +311,15 @@ def mark_moved(rows, today):
                 e = ev.setdefault((law, art, next(iter(cand)), ti), {'who': set(), 'until': pub})
                 e['who'].add(r['chunk_id'].split('#case-')[0] if r['metadata']['document_type'] == 'prep' else r['chunk_id'])
                 e['until'] = max(e['until'], pub)
+    # 확인된 이동표가 먼저다 — 시행일 전에 나온 자료가 옛 번호를 쓰면 번호만 적었어도 표시한다(제목 대조는 표에 없는 것만)
+    table = {(x['law'], x['old']): x for x in json.load(open(RENUM, encoding='utf-8'))['items']} if os.path.exists(RENUM) else {}
+    for (law, old), x in table.items():
+        if titles.get((law, x['new'])) is None:
+            sys.exit(f"조문 번호 이동표의 새 번호가 현행 법령에 없음: {law} {x['new']}")
     found, weak = {}, []
     for (law, art, new, ti), e in sorted(ev.items(), key=lambda kv: -len(kv[1]['who'])):
+        if (law, art) in table:
+            continue
         if len(e['who']) >= MOVED_MIN and (law, art) not in found:
             found[(law, art)] = {'new': new, 'title': ti, 'until': e['until'], 'n': len(e['who'])}
         elif (law, art) not in found:
@@ -320,6 +328,15 @@ def mark_moved(rows, today):
     for r in rows:
         for text, pub, changed, default in texts(r):
             here = {(l, a) for l, a, _ in cited(text, default)}
+            for (law, art), x in table.items():
+                if pub >= x['effective'] or (law, art) not in here:
+                    continue
+                if pub not in cache:
+                    cache[pub] = law_status(today, pub)[0]
+                st = cache[pub].get((law, x['new']), {'amended': None, 'upcoming': None})
+                changed[:] = [c for c in changed if c['cite'] != f'{law} {art}'] + [
+                    {'cite': f'{law} {art}', **st, 'moved': x['new'], 'moved_title': x['title'], 'moved_date': x['effective']}]
+                n += 1
             for (law, art), f in found.items():
                 if pub > f['until'] or (law, art) not in here:
                     continue
@@ -328,6 +345,8 @@ def mark_moved(rows, today):
                 st = cache[pub].get((law, f['new']), {'amended': None, 'upcoming': None})
                 changed[:] = [x for x in changed if x['cite'] != f'{law} {art}'] + [{'cite': f'{law} {art}', **st, 'moved': f['new'], 'moved_title': f['title']}]
                 n += 1
+    for (law, old), x in table.items():
+        found[(law, old)] = {'new': x['new'], 'title': x['title'], 'until': x['effective'], 'n': '표'}
     return found, n, weak
 
 
