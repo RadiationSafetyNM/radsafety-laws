@@ -96,6 +96,17 @@
         "20230913052720740"
       ],
       "ingested": "2026-12-04"
+    },
+    {
+      "guide_id": "kinspub-incident-report-2024",
+      "kind": "notice",
+      "title": "방사선사건 보고·신고 절차 변경 안내",
+      "ntt_id": "5067423",
+      "files": [
+        "RSP_202401030512532040",
+        "RSP_202401030512532061"
+      ],
+      "ingested": "2026-12-04"
     }
   ],
   "watch_categories": [
