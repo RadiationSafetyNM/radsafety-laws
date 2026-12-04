@@ -252,6 +252,85 @@ def sos_rows(today):
     return rows
 
 
+ART = re.compile(r'제\s?(\d+)조(의\s?\d+)?(?:\s?\(([^()]{2,40})\))?')
+_nt = lambda s: re.sub(r'[\s·ㆍ,.]', '', s or '')   # noqa: E731
+MOVED_MIN = 2          # 같은 이동을 가리키는 자료가 이만큼은 있어야 믿는다(한 곳뿐이면 원문의 오타일 수 있다)
+
+
+def mark_moved(rows, today):
+    """조문 번호 이동 표시. 법 개정으로 조문이 끼어들면 번호가 밀린다(예: 원자력안전법 제53조의2 방사선안전관리자 →
+    2026-11-20 제53조의3, 제53조의2 는 다른 내용의 새 조문). 옛 번호는 현행법에 '있고' 개정 꼬리표도 없어 개정 대조로는 못 잡는다.
+    잡는 법: 자료가 "제53조의2(방사선안전관리자)"처럼 조문 제목을 함께 적었는데 현행 그 번호의 제목이 다르고,
+    같은 법령에 그 제목의 조문이 꼭 하나 있으면 그리로 옮겨 간 것으로 본다. 원문 오타(제53조를 제59조로 적은 것 등)를
+    이동으로 잘못 읽지 않도록 서로 다른 자료 MOVED_MIN 곳 이상이 같은 이동을 가리킬 때만 받아들인다.
+    그렇게 알게 된 (법령, 옛 번호)는 증거가 나온 가장 늦은 날짜까지의 자료에서 번호만 적은 인용에도 적용한다.
+    법령 이름은 같은 줄에서 그 조문 앞에 가장 가까이 적힌 것("…시행령 제82조의3(…), 제84조(…)"의 제84조도 시행령)."""
+    titles, by_title = {}, {}
+    for line in open(LAWS, encoding='utf-8'):
+        d = json.loads(line)
+        m = d['metadata']
+        if m.get('document_type') in ('law', 'admin_rule') and d['effective_from'] <= today and (d['effective_to'] is None or d['effective_to'] > today):
+            titles[(m['law_title'], m['article'])] = m.get('article_title') or ''
+    for (law, art), ti in titles.items():
+        if ti:
+            by_title.setdefault((law, _nt(ti)), set()).add(art)
+    names = sorted({l for l, _ in titles}, key=len, reverse=True)
+    name_re = re.compile('|'.join(r'\s?'.join(map(re.escape, re.sub(r'\s', '', n))) for n in names))
+    by_ns = {_nt(n): n for n in names}
+
+    def cited(text, default=None):
+        """글에 적힌 조문 → [(법령, 조, 제목 또는 None)]. 법령을 알 수 없는 조문은 버린다(default 가 있으면 그것으로)."""
+        out = []
+        for line in re.sub(r'[‘’“”「」\'"`]', '', re.sub(r'동\s?법', '원자력안전법', text)).split('\n'):
+            spans = [(m.end(), by_ns[_nt(m.group(0))]) for m in name_re.finditer(line)]
+            for m in ART.finditer(line):
+                law = next((n for e, n in reversed(spans) if e <= m.start()), default)
+                if law:
+                    out.append((law, f"제{m.group(1)}조" + (re.sub(r'\s', '', m.group(2)) if m.group(2) else ''), (m.group(3) or '').strip() or None))
+        return out
+
+    def texts(r):
+        """(글, 날짜, 표시를 적을 목록, 법령 이름이 없는 조문을 볼 법령) — 조각 종류마다 자리가 다르다."""
+        m = r['metadata']
+        if m['document_type'] == 'sos':
+            return [(m['refs'] + '\n' + m['interpretation'], m['published'], m['changed'], None)]
+        if m['document_type'] == 'prep':
+            return [(c['basis'] + '\n' + c['text'], c['published'], c['changed'], None) for c in m['cases']]
+        # 수검 가이드의 행정처분 장은 "제53조의2(…)"처럼 법 이름 없이 적는다 — 원자력안전법 조문이다(cites(bare=True) 와 같은 용례)
+        return [(r['content'], m.get('published') or PUBLISHED, m['cites_changed'],
+                 '원자력안전법' if '위반에 따른 행정처분' in (m.get('chapter') or '') else None)]
+
+    ev = {}                                      # (법령, 옛 번호, 새 번호, 제목) → {증거가 나온 조각}, 가장 늦은 날짜
+    for r in rows:
+        for text, pub, _, default in texts(r):
+            for law, art, ti in cited(text, default):
+                cur, cand = titles.get((law, art)), by_title.get((law, _nt(ti)), set()) if ti else set()
+                if not ti or not cur or _nt(cur) == _nt(ti) or len(cand) != 1 or art in cand:
+                    continue
+                e = ev.setdefault((law, art, next(iter(cand)), ti), {'who': set(), 'until': pub})
+                e['who'].add(r['chunk_id'].split('#case-')[0] if r['metadata']['document_type'] == 'prep' else r['chunk_id'])
+                e['until'] = max(e['until'], pub)
+    found, weak = {}, []
+    for (law, art, new, ti), e in sorted(ev.items(), key=lambda kv: -len(kv[1]['who'])):
+        if len(e['who']) >= MOVED_MIN and (law, art) not in found:
+            found[(law, art)] = {'new': new, 'title': ti, 'until': e['until'], 'n': len(e['who'])}
+        elif (law, art) not in found:
+            weak.append(f'{law} {art}({ti})→{new} [{", ".join(sorted(e["who"]))}]')
+    n, cache = 0, {}
+    for r in rows:
+        for text, pub, changed, default in texts(r):
+            here = {(l, a) for l, a, _ in cited(text, default)}
+            for (law, art), f in found.items():
+                if pub > f['until'] or (law, art) not in here:
+                    continue
+                if pub not in cache:
+                    cache[pub] = law_status(today, pub)[0]
+                st = cache[pub].get((law, f['new']), {'amended': None, 'upcoming': None})
+                changed[:] = [x for x in changed if x['cite'] != f'{law} {art}'] + [{'cite': f'{law} {art}', **st, 'moved': f['new'], 'moved_title': f['title']}]
+                n += 1
+    return found, n, weak
+
+
 def main():
     import datetime
     # 한국 날짜 기준(CI 는 UTC 로 돈다 — 시행일 0시 경계에서 하루 어긋나지 않게)
@@ -348,6 +427,7 @@ def main():
     sos = sos_rows(today)
     if SOS_LIVE or '--with-sos' in sys.argv:
         rows += sos
+    moved, moved_n, moved_weak = mark_moved(rows, today)
     ids = [r['chunk_id'] for r in rows]
     if len(ids) != len(set(ids)):
         sys.exit('chunk_id 중복 — 산출하지 않음')
@@ -368,6 +448,10 @@ def main():
     if sos:
         print(f'규제해석 SOS 청크 {len(sos)} ({"표에 올림" if SOS_LIVE or "--with-sos" in sys.argv else "대기 — SOS_LIVE=False"})'
               f' · 관련 조문이 공개 뒤 바뀌었거나 바뀔 예정인 글 {sum(bool(r["metadata"]["changed"]) for r in sos)}')
+    if moved:
+        print('조문 번호 이동 ' + ', '.join(f"{l} {a}→{f['new']}({f['title']}, 증거 {f['n']}곳, ~{f['until']})" for (l, a), f in sorted(moved.items())) + f' · 표시한 곳 {moved_n}')
+    if moved_weak:
+        print('  이동일 수도 오타일 수도(증거 1곳 — 표시하지 않음): ' + ' / '.join(moved_weak))
     if unknown and os.environ.get('GITHUB_ACTIONS'):
         print(f'::warning::수검 가이드가 인용한 조문이 현행 법령에 없습니다: {sorted(unknown)}')
     if '-v' in sys.argv:
