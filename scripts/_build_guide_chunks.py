@@ -170,7 +170,7 @@ def prep_rows(today):
         return []
     items = [i for i in json.load(open(PREP, encoding='utf-8'))['items'] if i['category'] not in PREP_SKIP]
     slugs = {i['slug'] for i in items}
-    by_item = {}
+    by_item, terms = {}, {}     # terms: 사례별 검색용 낱말(원문이 아니라 화면에 내보내지 않는다)
     for fp in sorted(glob.glob(f'{FINDINGS}/*.json'), reverse=True):        # 최근 공지가 앞에 오게
         src = json.load(open(fp, encoding='utf-8'))
         status, known = law_status(today, src['published'])
@@ -185,6 +185,7 @@ def prep_rows(today):
             case = {'id': c['id'], 'kind': c['kind'], 'year': c.get('year', src['inspection_year']), 'category': c['category'], 'title': c['title'],
                     'text': c['text'], 'basis': c.get('basis', ''), 'lesson': c.get('lesson', ''), 'changed': changed,
                     'source': src['short'], 'source_title': src['title'], 'published': src['published']}
+            terms[c['id']] = c.get('terms', '')
             for s in c['items']:
                 if s not in slugs:
                     sys.exit(f"지적 사례 {c['id']} 가 가리키는 수검 준비 항목이 없음: {s}")
@@ -206,12 +207,14 @@ def prep_rows(today):
             rows.append({'chunk_id': f"radsafety-prep#{i['slug']}", 'effective_from': '2022-01-01', 'effective_to': None,
                          'content': '\n\n'.join(parts), 'metadata': meta({**card, 'topics': topics, 'cases': cases})})
         # 사례 조각: 사례 하나에 하나(여러 항목에 걸친 사례는 첫 항목에 단다) — 항목 글에 섞으면 검색이 흐려진다.
+        # 머리말에 '정기검사'를 넣지 않는다 — 모든 사례가 '정기검사 ○○' 질문에 가깝게 나온다(2026-12-04 측정).
         for c in cases:
             if c['id'] in seen:
                 continue
             seen.add(c['id'])
             rows.append({'chunk_id': f"radsafety-prep#case-{c['id']}", 'effective_from': c['published'], 'effective_to': None,
-                         'content': f"정기검사 {c['kind']} 사례({c['year']}년도) — {c['title']}\n\n{c['text']}\n\n교훈: {c['lesson']}\n\n관련 수검 준비 항목: {i['title']}",
+                         'content': f"{c['kind']} 사례 — {c['title']}" + (f"\n찾는 말: {terms[c['id']]}" if terms.get(c['id']) else '')
+                                    + f"\n\n{c['text']}\n\n교훈: {c['lesson']}\n\n관련 수검 준비 항목: {i['title']}",
                          'metadata': meta({**card, 'topics': [], 'cases': [c], 'case_id': c['id']})})
     return rows
 
