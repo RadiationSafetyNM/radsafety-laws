@@ -89,6 +89,8 @@ def main():
                     continue
                 if vs and vs[-1][0] == k:
                     vs[-1] = (k, f, text)        # 같은 공포본 — 재가공된 최신 글로 바꿔 둔다
+                elif any(v[0] == k for v in vs):
+                    continue                     # 미러가 잠깐 옛 공포본으로 되돌아간 것 — 개정이 아니다(같은 개정이 두 번 잡힌다, 2026-12-05)
                 else:
                     vs.append((k, f, text))
             # 작업 폴더의 글(아직 커밋 전 — CI 는 수집 직후 커밋 전에 이 스크립트를 돈다)을 가장 새 판으로 본다
@@ -96,7 +98,7 @@ def main():
             kc = fm(cur).get(keyname)
             if kc and vs and vs[-1][0] == kc:
                 vs[-1] = (kc, fm(cur), cur)
-            elif kc:
+            elif kc and not any(v[0] == kc for v in vs):
                 vs.append((kc, fm(cur), cur))
             for (k0, f0, t0), (k1, f1, t1) in zip(vs, vs[1:]):
                 eff = f1.get('시행일자', '')
@@ -127,6 +129,9 @@ def main():
                             'after': clean(new['body']) if new else '',
                         })
     # 한 조가 1년 안에 여러 번 바뀌었으면 전부 남긴다(최신이 앞). 답의 한 줄에는 가장 최근 것만 쓴다.
+    # id 는 앱의 알림 저장 열쇠다 — 겹치면 저장이 통째로 실패한다. 마지막 방어선으로 한 번 더 거른다.
+    items = list({x['id']: x for x in items}.values())
+    addenda = list({x['key']: x for x in addenda}.values())
     items.sort(key=lambda x: (x['effective'], x['law_title'], x['article']), reverse=True)
     out = {'generated': today, 'since': since, 'window_days': WINDOW_DAYS,
            'note': '공포본 기준 · 조문 본문과 그 개정의 부칙(별표·서식 제외) · 이력은 2026-06 이후',
