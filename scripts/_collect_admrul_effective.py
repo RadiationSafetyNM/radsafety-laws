@@ -25,7 +25,7 @@ IP 없이(GitHub API) 현행본과 시행예정본을 모두 얻는다 — CI �
   python3 scripts/_collect_admrul_effective.py --as-of 2027-01-01
 환경변수 GITHUB_TOKEN 이 있으면 쓴다(API 한도 60→5000/시간). 종료 코드: 0 정상 / 2 실패 있음.
 """
-import argparse, datetime, json, os, re, sys, urllib.parse, urllib.request
+import argparse, datetime, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _watchlist import admrules      # noqa: E402
@@ -39,7 +39,18 @@ def _get(url, accept='application/vnd.github+json'):
     h = {'User-Agent': 'radsafety-laws', 'Accept': accept}
     if os.environ.get('GITHUB_TOKEN'):
         h['Authorization'] = f"Bearer {os.environ['GITHUB_TOKEN']}"
-    return urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=60).read()
+    # GitHub 가 가끔 500·502·503 을 한 번 돌려준다(2026-12-05 실측 — 고시 1건이 500 으로 실패해 경고가 나갔다).
+    # 잠깐 쉬고 다시 물으면 된다. 404·403(한도) 같은 것은 다시 물어도 같으므로 그대로 올린다.
+    for wait in (3, 10, 30, None):
+        try:
+            return urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=60).read()
+        except urllib.error.HTTPError as e:
+            if e.code < 500 or wait is None:
+                raise
+        except (urllib.error.URLError, TimeoutError):
+            if wait is None:
+                raise
+        time.sleep(wait)
 
 
 def commits(path):
