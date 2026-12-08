@@ -162,14 +162,19 @@ def main():
                     same = '완전 일치' if ours == mir else ('본문 일치(공백·머리말 차이)' if sq(ours) == sq(mir) else '본문 다름')
                     print(f'{label:<34} @{efyd} MST {mst}  미러 대조: {same}')
                     continue
-                if os.path.exists(path) and not a.force:
+                # 0바이트 파일은 없는 것으로 본다 — 변환이 중간에 죽으면 빈 파일이 남아 "이미 있음"으로
+                # 영영 건너뛰었고, 그 빈 판본이 현행으로 잡혀 챗봇에서 그 법령이 통째로 빠졌다(2026-12-08 시행규칙).
+                if os.path.exists(path) and os.path.getsize(path) > 0 and not a.force:
                     if not os.path.exists(path[:-3] + '.별표.json'):   # 별표 목록 도입 전 스냅샷
                         write_sidecar(path, fetch_raw(mst, efyd))
                     kept += 1
                     continue
                 raw = fetch_raw(mst, efyd)
+                md = _pipeline.law_xml_to_markdown(raw, mst)   # 변환을 먼저 — 실패하면 파일을 만들지 않는다
+                if len(md.strip()) < 200:
+                    raise ApiError(f'{label} @{efyd} 변환 결과가 비었다(MST {mst})')
                 with open(path, 'w', encoding='utf-8') as f:
-                    f.write(_pipeline.law_xml_to_markdown(raw, mst))
+                    f.write(md)
                 write_sidecar(path, raw)
                 new += 1
                 print(f'+ {label:<34} 시행 {efyd} ({state}) · 공포 {pub} {kind} · MST {mst}')

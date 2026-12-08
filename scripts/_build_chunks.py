@@ -672,6 +672,13 @@ def versioned(paths, doctype='law'):
     return out
 
 
+# 빈 판본 파일이 하나라도 있으면 멈춘다 — 빈 판본이 '현행'으로 잡히면 그 법령의 조문이 통째로 사라진
+# 조각 파일이 만들어지고, 그대로 챗봇 DB 에 들어간다(2026-12-08 원자력안전법 시행규칙 207조각 소실).
+_empty = [p for d in (EFFECTIVE, ADMIN_EFFECTIVE) if os.path.isdir(d)
+          for p in glob.glob(os.path.join(d, '*@*.md')) if os.path.getsize(p) < 200]
+if _empty:
+    sys.exit('⛔ 빈 판본 파일 — 수집이 중간에 실패한 흔적이다. 지우고 다시 수집할 것:\n  ' + '\n  '.join(_empty))
+
 no_current, mirror_only = [], []
 eff_groups = defaultdict(list)
 if os.path.isdir(EFFECTIVE):
