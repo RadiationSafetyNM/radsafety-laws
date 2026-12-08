@@ -21,7 +21,9 @@ KEY=$HOME/.ssh/radsafety_laws_deploy
 base() {
     sudo apt-get update -q
     # LibreOffice 는 넣지 않는다 — hwp 는 hwp2hwpx(java)가 주 경로이고, 1GB 서버에 무겁다.
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q git python3 openjdk-21-jdk-headless poppler-utils curl
+    # python3-dotenv·requests·yaml — 법령 변환기(.vendor/legalize-pipeline)가 import 한다. 새 법령 판본이 나온 날에만
+    # 쓰이므로 빠져 있어도 몇 주씩 드러나지 않는다(2026-12-08: dotenv 누락으로 시행규칙 판본이 빈 파일로 올라갔다).
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q git python3 python3-dotenv python3-requests python3-yaml openjdk-21-jdk-headless poppler-utils curl
     sudo timedatectl set-timezone Asia/Seoul          # 타이머 07:10 = 한국 시간
     if ! swapon --show | grep -q /swapfile; then      # 1GB 램 — hwp2hwpx 컴파일 여유
         sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap -q /swapfile && sudo swapon /swapfile
