@@ -1388,48 +1388,6 @@
    "summary": "IAEA 규제해제(Clearance) 기준을 참조하여 원자력안전법 시행규칙 제94조에 따라 위원회가 정하는 핵종별 자체처분 허용농도를 추가하고자 함. 2. 주요내용 자체처분 허용농도에 핵연료주기시설에서 사용되는 우라늄 동위원소(U-234, U-235, U-238)의 허용농도를 1Bq/g으로 추가",
    "files": [],
    "matched": "title"
-  },
-  {
-   "id": "admpp-45698",
-   "kind": "행정예고",
-   "title": "원자력안전위원회 소관 재난관리책임기관 지정고시 제정안",
-   "agency": "원자력안전위원회",
-   "class": "고시",
-   "notice_no": "2025-64",
-   "notice_date": "2025-11-14",
-   "start": "2025-11-14",
-   "end": "2025-12-03",
-   "open": false,
-   "stage": "",
-   "stage_date": "",
-   "topic": "other",
-   "link": "https://opinion.lawmaking.go.kr/gcom/admpp/45698",
-   "current_admrul": "2000000321372",
-   "dept": "",
-   "summary": "「재난 및 안전관리 기본법」 및 같은 법 시행령 개정에 따라 재난관리주관기관이 재난관리책임기관을 지정하도록 하여 한국원자력안전기술원을 원자력안전위원회 소관 재난관리책임기관으로 지정하고자 합니다.",
-   "files": [],
-   "matched": "title"
-  },
-  {
-   "id": "admpp-45696",
-   "kind": "행정예고",
-   "title": "원자력사업자의 방사선비상대책에 관한 규정 일부개정고시안",
-   "agency": "원자력안전위원회",
-   "class": "고시",
-   "notice_no": "2025-65",
-   "notice_date": "2025-11-14",
-   "start": "2025-11-14",
-   "end": "2025-12-03",
-   "open": false,
-   "stage": "",
-   "stage_date": "",
-   "topic": "other",
-   "link": "https://opinion.lawmaking.go.kr/gcom/admpp/45696",
-   "current_admrul": "2000000321370",
-   "dept": "",
-   "summary": "'원자력사업자의 방재훈련 종류'에 규정된 '시달' 용어가 상하관계를 전제로 하는 권위적인 용어라는 사유로 법제처에서 고시 정비를 요구함에 따라 '시달'을 '통보'로 용어 변경하고자 합니다.",
-   "files": [],
-   "matched": "title"
   }
  ]
 }
