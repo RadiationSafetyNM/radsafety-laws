@@ -34,8 +34,8 @@
    "start": "2026-11-30",
    "end": "2027-01-11",
    "open": true,
-   "stage": "",
-   "stage_date": "",
+   "stage": "입법예고",
+   "stage_date": "2026-12-31",
    "topic": "other",
    "link": "https://opinion.lawmaking.go.kr/gcom/ogLmPp/89718",
    "current_admrul": "",
@@ -923,108 +923,6 @@
    "dept": "",
    "summary": "「원자력안전법」 및 「원자력시설 등의 방호 및 방사능 방재 대책법」에서 규정하고 있는 인가, 허가 및 승인에 관련한 사항을 원활하게 수행하기 위하여 원자력안전 규제지침과 심사기술서의 근거를 마련하고, 이에 대한 체계적인 관리 및 운영에 필요한 사항을 규정하고자 합니다. 2. 주요내용 가. 규제지침 및 심사기술서에 대한 용어 정의(안 제2조) 나. 규제지침 및 심사기술서의 적용원칙(안 제3조) 다. 규제지침 정비계획의 수립 및 제·개정(안 제4, 5조) 라. 심사기술서 정비계획의 수립 및 제·개정(안 제6, 7조) 마. 심사기술서검토위원회의 설치 및 구성(안 제8조) 바. 심사기술서검토위원회 산하 분과위원회의 설치 및 구성(안 제9조)",
    "files": [],
-   "matched": "title"
-  },
-  {
-   "id": "ogLmPp-87294",
-   "kind": "입법예고",
-   "title": "특수의료장비의 설치 및 운영에 관한 규칙 일부개정령안",
-   "agency": "보건복지부",
-   "class": "부령",
-   "notice_no": "2026-511",
-   "notice_date": "2026-06-25",
-   "start": "2026-06-25",
-   "end": "2026-08-04",
-   "open": false,
-   "stage": "법제처심사",
-   "stage_date": "2026-10-13",
-   "topic": "ri-medical",
-   "link": "https://opinion.lawmaking.go.kr/gcom/ogLmPp/87294",
-   "current_admrul": "",
-   "dept": "의료자원정책과",
-   "summary": "의료기관에 특수의료장비를 설치하면 정기적인 품질관리검사를 받아야 하며, 이에 따라 보건복지부로부터 검사업무를 위탁받은 품질관리검사기관이 품질관리검사를 실시하고 있음. 최근 MRI 설치ㆍ운영하는 의료기관 내 영상의학과 전문의 근무기준이 완화됨에 따라 영상 품질관리가 중요해졌으며, 품질관리검사의 내실화, 노후 장비 관리 필요성이 지속적으로 제기되고 있음. 이에, 영상검사기관 분리, 장비 노후도 지표를 포함하는 내용의 특수의료장비 품질관리강화방안을 마련하여 「특수의료장비의 설치 및 운영에 관한 규칙」을 개정하려는 것임.",
-   "files": [
-    {
-     "name": "(법령안) 특수의료장비의 설치 및 운영에 관한 규칙 일부개정령(안).pdf",
-     "url": "http://www.lawmaking.go.kr/file/download/10871088/LDTIW6WRCLY0PP3C69P6"
-    },
-    {
-     "name": "(법령안) 특수의료장비의 설치 및 운영에 관한 규칙 일부개정령(안).hwpx",
-     "url": "http://www.lawmaking.go.kr/file/download/10871084/S6Q7S9JUCO2M1YB3CK2K"
-    },
-    {
-     "name": "(조문별 제개정 이유서) 특수의료장비의 설치 및 운영에 관한 규칙 일부개정령(안).hwpx",
-     "url": "http://www.lawmaking.go.kr/file/download/10871086/K2QTPRU15LS90J13IY4U"
-    }
-   ],
-   "matched": "title"
-  },
-  {
-   "id": "ogLmPp-87050",
-   "kind": "입법예고",
-   "title": "생활주변방사선 안전관리법 시행령 일부개정령안",
-   "agency": "원자력안전위원회",
-   "class": "대통령령",
-   "notice_no": "2026-52",
-   "notice_date": "2026-06-08",
-   "start": "2026-06-08",
-   "end": "2026-07-20",
-   "open": false,
-   "stage": "",
-   "stage_date": "",
-   "topic": "other",
-   "link": "https://opinion.lawmaking.go.kr/gcom/ogLmPp/87050",
-   "current_admrul": "",
-   "dept": "생활방사선안전과",
-   "summary": "「생활주변방사선 안전관리법」에 따른 원료물질 등 취급시설 종사자의 정기적인 건강진단 시기를 직전 진단일로부터 1년이 되는 날을 기준으로 전후 3개월 내에서 유사 작업 종사자와 동일하게 매해로 조정하여 종사자 및 사업자의 관리 어려움을 해소하기 위해 생활주변방사선 안전관리법 시행령을 개정하려는 것임",
-   "files": [
-    {
-     "name": "(법령안) 생활주변방사선 안전관리법 시행령 일부개정령(안).pdf",
-     "url": "http://www.lawmaking.go.kr/file/download/10830226/H9JC0CRKUIPNFVANAVXE"
-    },
-    {
-     "name": "(법령안) 생활주변방사선 안전관리법 시행령 일부개정령(안).hwpx",
-     "url": "http://www.lawmaking.go.kr/file/download/10830266/B3Y77H1MCGNKWEYKD948"
-    },
-    {
-     "name": "(조문별 제개정 이유서) 생활주변방사선 안전관리법 시행령 일부개정령(안).hwpx",
-     "url": "http://www.lawmaking.go.kr/file/download/10830268/LPTH2WU1V6WF0I7TKB6A"
-    }
-   ],
-   "matched": "title"
-  },
-  {
-   "id": "ogLmPp-87048",
-   "kind": "입법예고",
-   "title": "생활주변방사선 안전관리법 시행규칙 일부개정령안",
-   "agency": "원자력안전위원회",
-   "class": "총리령",
-   "notice_no": "2026-53",
-   "notice_date": "2026-06-08",
-   "start": "2026-06-08",
-   "end": "2026-07-20",
-   "open": false,
-   "stage": "",
-   "stage_date": "",
-   "topic": "other",
-   "link": "https://opinion.lawmaking.go.kr/gcom/ogLmPp/87048",
-   "current_admrul": "",
-   "dept": "생활방사선안전과",
-   "summary": "취급 수요 변동이 잦은 「생활주변방사선 안전관리법」에 따른 취급자 등록시 동일한 물질에 대해서는 연간 취급 수량 및 방사능 농도를 최댓값으로 등록하도록 개선하여 잦은 변경등록에 대한 사업자 부담을 완화하고, 종사자 건강진단 결과 보고기한을 ‘건강진단 결과를 받은 해당 분기 경과 후 1개월 이내’에서 동 법 항공운송사업자의 보고기한과 동일하게 ‘건강진단을 실시한 분기 종료 후 1개월 이내’로 수정하여 해석의 혼선을 방지하고자 생활주변방사선 안전관리법 시행규칙을 개정하려는 것임",
-   "files": [
-    {
-     "name": "(법령안) 생활주변방사선 안전관리법 시행규칙 일부개정령(안).pdf",
-     "url": "http://www.lawmaking.go.kr/file/download/10830318/8IJI71MEAHLXG6U9QZ3Y"
-    },
-    {
-     "name": "(법령안) 생활주변방사선 안전관리법 시행규칙 일부개정령(안).hwpx",
-     "url": "http://www.lawmaking.go.kr/file/download/10830316/RF0EKHDO248FELLUTUV3"
-    },
-    {
-     "name": "(조문별 제개정 이유서) 생활주변방사선 안전관리법 시행규칙 일부개정령(안).hwpx",
-     "url": "http://www.lawmaking.go.kr/file/download/10830314/EYLV47M6E68ZKV4H6JLH"
-    }
-   ],
    "matched": "title"
   },
   {
